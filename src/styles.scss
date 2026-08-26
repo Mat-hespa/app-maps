@@ -1,25 +1,49 @@
 @use "tailwindcss";
 @use "swiper/css";
 
+:root {
+  --bg-base: #08080f;
+  --bg-surface: rgba(255,255,255,0.04);
+  --bg-surface-raised: rgba(255,255,255,0.07);
+  --bg-elevated: #12121e;
+  --border-subtle: rgba(255,255,255,0.07);
+  --border-default: rgba(255,255,255,0.10);
+  --border-strong: rgba(255,255,255,0.16);
+  --text-primary: rgba(255,255,255,0.95);
+  --text-secondary: rgba(255,255,255,0.50);
+  --text-tertiary: rgba(255,255,255,0.28);
+  --accent-red: #e74c3c;
+  --accent-red-dark: #c0392b;
+  --accent-blue: #60a5fa;
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.4);
+  --shadow-md: 0 8px 24px rgba(0,0,0,0.5), 0 2px 6px rgba(0,0,0,0.3);
+  --shadow-lg: 0 20px 60px rgba(0,0,0,0.65), 0 8px 20px rgba(0,0,0,0.4);
+  --shadow-red: 0 8px 32px rgba(192,57,43,0.45);
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
   box-sizing: border-box;
 }
 
 html, body {
-  background-color: #0a0a0f;
-  color: white;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: -0.01em;
 }
 
 input, textarea, select {
   color-scheme: dark;
+  font-family: inherit;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: rgba(255,255,255,0.3);
+  color: var(--text-tertiary);
 }
 
 ::-webkit-scrollbar {
@@ -27,22 +51,60 @@ textarea::placeholder {
   background: transparent;
 }
 
+/* ── Leaflet popup overrides ── */
 .leaflet-popup-content-wrapper {
-  background: #1c1c28 !important;
+  background: #13131f !important;
   color: white !important;
-  border-radius: 16px !important;
-  border: 1px solid rgba(255,255,255,0.1) !important;
-  box-shadow: 0 20px 60px rgba(0,0,0,0.6) !important;
+  border-radius: 20px !important;
+  border: 1px solid rgba(255,255,255,0.10) !important;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.7), 0 4px 16px rgba(0,0,0,0.5) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.leaflet-popup-content {
+  margin: 0 !important;
+  padding: 16px 18px !important;
+}
+
+.leaflet-popup-tip-container {
+  margin-top: -1px !important;
 }
 
 .leaflet-popup-tip {
-  background: #1c1c28 !important;
+  background: #13131f !important;
+  box-shadow: none !important;
 }
 
-.leaflet-popup-content h3 {
+.leaflet-popup-close-button {
+  color: rgba(255,255,255,0.4) !important;
+  font-size: 18px !important;
+  padding: 8px 10px !important;
+  top: 4px !important;
+  right: 4px !important;
+}
+
+.leaflet-popup-close-button:hover {
   color: white !important;
+  background: rgba(255,255,255,0.08) !important;
+  border-radius: 8px;
 }
 
-.leaflet-popup-content p {
-  color: rgba(255,255,255,0.6) !important;
+/* ── Global transition for page renders ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+
+/* ── Pressed state for interactive elements ── */
+.press-effect {
+  transition: transform 0.12s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.12s ease;
+}
+.press-effect:active {
+  transform: scale(0.97);
+  opacity: 0.85;
 }

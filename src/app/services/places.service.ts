@@ -11,7 +11,8 @@ import {
   doc,
   query,
   where,
-  orderBy
+  orderBy,
+  deleteField
 } from 'firebase/firestore';
 import { db } from '../firebase.config';
 import { LoadingService } from './loading.service';
@@ -106,7 +107,7 @@ export class PlacesService {
     );
   }
 
-  updatePlace(id: string, updates: Partial<Place>): Observable<Place> {
+  updatePlace(id: string, updates: Record<string, unknown>): Observable<Place> {
     this.loadingService.show('Atualizando...', 'update');
     const updatedData = { ...updates, updatedAt: new Date().toISOString() };
     const docRef = doc(db, this.COLLECTION, id);
@@ -146,7 +147,7 @@ export class PlacesService {
       status: 'visited',
       visitDate,
       visitDescription,
-      plannedDate: undefined
+      plannedDate: deleteField()
     });
   }
 
@@ -156,8 +157,8 @@ export class PlacesService {
     return this.updatePlace(id, {
       status: 'planned',
       plannedDate,
-      visitDate: undefined,
-      visitDescription: undefined
+      visitDate: deleteField(),
+      visitDescription: deleteField()
     });
   }
 

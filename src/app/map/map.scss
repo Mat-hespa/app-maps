@@ -1,0 +1,123 @@
+/* Map layout and interaction states */
+.map-content {
+  animation: map-content-in 0.45s ease-out both;
+}
+
+.map-panel {
+  border: 1px solid rgba(255,255,255,0.1);
+  background: #10101a;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.6), 0 4px 16px rgba(0,0,0,0.4);
+}
+
+.map-canvas {
+  height: 39vh;
+  min-height: 245px;
+  max-height: 350px;
+  width: 100%;
+  display: block;
+}
+
+.section-toggle,
+.place-card {
+  user-select: none;
+}
+
+.section-toggle {
+  transition: opacity 0.2s ease;
+}
+
+.section-toggle:hover {
+  opacity: 0.8;
+}
+
+.place-scroller {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.18) transparent;
+}
+
+.place-scroller::-webkit-scrollbar {
+  height: 4px;
+}
+
+.place-scroller::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.place-scroller::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.18);
+  border-radius: 99px;
+}
+
+.place-card {
+  flex: 0 0 132px;
+  min-height: 122px;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.place-card:hover {
+  transform: translateY(-2px);
+  background: rgba(255,255,255,0.07) !important;
+  border-color: rgba(255,255,255,0.16) !important;
+}
+
+.place-card:focus-within {
+  outline: 2px solid rgba(167,139,250,0.8);
+  outline-offset: 2px;
+}
+
+@keyframes map-content-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 420px) {
+  .map-canvas {
+    height: 35vh;
+    min-height: 230px;
+  }
+
+}
+
+/* Leaflet attribution fix for dark theme */
+.leaflet-control-attribution {
+  background: rgba(8,8,15,0.75) !important;
+  backdrop-filter: blur(8px) !important;
+  color: rgba(255,255,255,0.35) !important;
+  border-radius: 8px 0 0 0 !important;
+  font-size: 10px !important;
+  border: none !important;
+}
+
+.leaflet-control-attribution a {
+  color: rgba(255,255,255,0.45) !important;
+}
+
+.leaflet-control-zoom {
+  border: 1px solid rgba(255,255,255,0.10) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4) !important;
+}
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+  background: rgba(17,17,28,0.95) !important;
+  color: rgba(255,255,255,0.7) !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+  font-size: 16px !important;
+  width: 34px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+}
+
+.leaflet-control-zoom-out {
+  border-bottom: none !important;
+}

@@ -8,19 +8,27 @@ import { LoadingState } from '../services/loading.service';
   imports: [CommonModule],
   template: `
     <div *ngIf="loadingState.isLoading"
-         class="fixed inset-0 flex items-end justify-center"
-         style="z-index: 9999; pointer-events: none;">
-      <!-- Toast no topo -->
-      <div class="mb-safe flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl mb-8"
-           style="background: rgba(28,28,40,0.96); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); pointer-events: auto;">
-        <!-- Spinner minimalista -->
-        <div class="relative w-5 h-5 flex-shrink-0">
+         class="fixed inset-0 flex items-end justify-center pointer-events-none"
+         style="z-index: 9999;">
+      <div class="flex items-center gap-3 pointer-events-auto"
+           style="margin-bottom: calc(2rem + env(safe-area-inset-bottom));
+                  padding: 12px 20px;
+                  border-radius: 20px;
+                  background: rgba(17,17,28,0.95);
+                  backdrop-filter: blur(24px) saturate(180%);
+                  -webkit-backdrop-filter: blur(24px) saturate(180%);
+                  border: 1px solid rgba(255,255,255,0.10);
+                  box-shadow: 0 16px 48px rgba(0,0,0,0.65), 0 4px 12px rgba(0,0,0,0.4);">
+        <!-- Spinner -->
+        <div class="relative w-[18px] h-[18px] flex-shrink-0">
           <div class="absolute inset-0 rounded-full"
-               style="border: 2px solid rgba(255,255,255,0.1);"></div>
+               style="border: 2px solid rgba(255,255,255,0.08);"></div>
           <div class="absolute inset-0 rounded-full animate-spin"
                style="border: 2px solid transparent; border-top-color: #e74c3c;"></div>
         </div>
-        <span class="text-sm font-medium text-white">{{ loadingState.message || 'Carregando...' }}</span>
+        <span style="font-size: 0.875rem; font-weight: 500; color: rgba(255,255,255,0.9); letter-spacing: -0.01em;">
+          {{ loadingState.message || 'Carregando...' }}
+        </span>
       </div>
     </div>
   `

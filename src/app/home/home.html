@@ -1,59 +1,105 @@
 <div class="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
-     style="background: #0a0a0f; padding-top: env(safe-area-inset-top);">
+     style="background: #08080f; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);">
 
-  <!-- Gradiente de fundo -->
-  <div class="absolute inset-0 pointer-events-none">
-    <div class="absolute top-0 left-0 right-0 h-96 opacity-30"
-         style="background: radial-gradient(ellipse at 50% 0%, #c0392b 0%, transparent 70%);"></div>
-    <div class="absolute bottom-0 left-1/4 w-64 h-64 rounded-full opacity-10 blur-3xl"
-         style="background: #e74c3c;"></div>
+  <!-- Atmospheric background -->
+  <div class="absolute inset-0 pointer-events-none overflow-hidden">
+    <!-- Primary radial glow (top) -->
+    <div class="absolute" style="top: -15%; left: 50%; transform: translateX(-50%); width: 140%; height: 65%;
+         background: radial-gradient(ellipse at 50% 0%, rgba(192,57,43,0.22) 0%, rgba(192,57,43,0.05) 45%, transparent 70%);"></div>
+    <!-- Secondary glow (bottom-left) -->
+    <div class="absolute" style="bottom: -5%; left: -10%; width: 70%; height: 50%;
+         background: radial-gradient(ellipse at 0% 100%, rgba(192,57,43,0.07) 0%, transparent 60%);"></div>
+    <!-- Horizontal separator line -->
+    <div class="absolute" style="top: 0; left: 0; right: 0; height: 1px;
+         background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.04) 50%, transparent 100%);"></div>
   </div>
 
-  <!-- Conteúdo -->
-  <div class="relative z-10 w-full max-w-sm mx-auto px-6 text-center space-y-10">
+  <!-- Content -->
+  <div class="relative z-10 w-full max-w-sm mx-auto px-6 flex flex-col items-center gap-9 animate-fade-up">
 
-    <!-- Ícone / Logo -->
-    <div class="flex flex-col items-center gap-4">
-      <div class="w-20 h-20 rounded-3xl flex items-center justify-center shadow-2xl"
-           style="background: linear-gradient(135deg, #c0392b, #e74c3c);">
-        <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-            d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/>
-        </svg>
+    <!-- Logo + Title -->
+    <div class="flex flex-col items-center gap-5">
+
+      <!-- Icon with glow ring -->
+      <div class="relative">
+        <!-- Outer halo -->
+        <div class="absolute -inset-3 rounded-[36px] opacity-60"
+             style="background: radial-gradient(ellipse at 50% 50%, rgba(192,57,43,0.3) 0%, transparent 65%);"></div>
+        <!-- Icon container -->
+        <div class="relative w-[88px] h-[88px] rounded-[26px] flex items-center justify-center"
+             style="background: linear-gradient(145deg, #d44235 0%, #a93226 55%, #c0392b 100%);
+                    box-shadow: 0 16px 48px rgba(192,57,43,0.55),
+                                0 4px 12px rgba(0,0,0,0.4),
+                                inset 0 1px 0 rgba(255,255,255,0.22),
+                                inset 0 -1px 0 rgba(0,0,0,0.25);">
+          <svg class="w-11 h-11" fill="none" stroke="white" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"
+              d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/>
+          </svg>
+        </div>
       </div>
-      <div>
-        <h1 class="text-4xl font-bold tracking-tight text-white">
+
+      <!-- Headline -->
+      <div class="text-center">
+        <h1 class="text-[2.5rem] font-bold text-white leading-none mb-2"
+            style="letter-spacing: -0.035em;">
           Oi, Amor 🤍
         </h1>
-        <p class="text-base mt-2" style="color: rgba(255,255,255,0.45);">
+        <p class="text-[0.9375rem]" style="color: rgba(255,255,255,0.38); letter-spacing: -0.01em;">
           Nosso cantinho das viagens
         </p>
       </div>
     </div>
 
-    <!-- Frase especial -->
-    <div class="rounded-2xl px-6 py-5 text-left"
-         style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);">
-      <p class="text-sm font-medium mb-1" style="color: rgba(255,255,255,0.35);">nossa frase</p>
-      <p class="text-lg font-semibold text-white leading-snug">
-        "Eu te amo em Libras ��🏻"
-      </p>
+    <!-- Quote card -->
+    <div class="w-full rounded-3xl relative overflow-hidden"
+         style="background: rgba(255,255,255,0.04);
+                border: 1px solid rgba(255,255,255,0.09);
+                box-shadow: 0 2px 20px rgba(0,0,0,0.3);">
+      <!-- Top highlight -->
+      <div class="absolute top-0 left-6 right-6 h-px"
+           style="background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 50%, transparent 100%);"></div>
+      <!-- Left accent -->
+      <div class="absolute left-0 top-4 bottom-4 w-[3px] rounded-full"
+           style="background: linear-gradient(180deg, #e74c3c 0%, rgba(192,57,43,0.3) 100%);"></div>
+
+      <div class="px-6 py-5">
+        <p class="text-[0.65rem] font-semibold mb-3 tracking-[0.12em] uppercase"
+           style="color: rgba(255,255,255,0.22);">nossa frase</p>
+        <p class="text-[1.0625rem] font-semibold text-white leading-snug"
+           style="letter-spacing: -0.02em;">
+          "Eu te amo em Libras 🤟🏻"
+        </p>
+      </div>
     </div>
 
-    <!-- Botão principal -->
-    <button
-      (click)="navigateToMap()"
-      class="w-full py-4 rounded-2xl text-white font-semibold text-lg transition-all duration-200 active:scale-95 shadow-2xl"
-      style="background: linear-gradient(135deg, #c0392b, #e74c3c); box-shadow: 0 8px 32px rgba(192,57,43,0.4);"
-    >
-      Ver nossos lugares ✈️
-    </button>
+    <!-- CTA -->
+    <div class="w-full flex flex-col items-center gap-5">
+      <button
+        (click)="navigateToMap()"
+        class="w-full press-effect"
+        style="padding: 17px 24px;
+               border-radius: 18px;
+               background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
+               box-shadow: 0 4px 24px rgba(192,57,43,0.5),
+                           0 1px 0 rgba(255,255,255,0.18) inset,
+                           0 -1px 0 rgba(0,0,0,0.3) inset;
+               color: white;
+               font-weight: 600;
+               font-size: 1rem;
+               letter-spacing: -0.01em;
+               border: none;
+               cursor: pointer;"
+      >
+        Ver nossos lugares ✈️
+      </button>
 
-    <!-- Dots decorativos -->
-    <div class="flex justify-center gap-2 pb-4">
-      <div class="w-1.5 h-1.5 rounded-full" style="background: rgba(255,255,255,0.15);"></div>
-      <div class="w-6 h-1.5 rounded-full" style="background: rgba(192,57,43,0.6);"></div>
-      <div class="w-1.5 h-1.5 rounded-full" style="background: rgba(255,255,255,0.15);"></div>
+      <!-- Indicator dots -->
+      <div class="flex items-center justify-center gap-1.5">
+        <div class="w-1.5 h-1.5 rounded-full" style="background: rgba(255,255,255,0.12);"></div>
+        <div class="w-5 h-1.5 rounded-full" style="background: rgba(192,57,43,0.65);"></div>
+        <div class="w-1.5 h-1.5 rounded-full" style="background: rgba(255,255,255,0.12);"></div>
+      </div>
     </div>
 
   </div>

@@ -19,7 +19,11 @@ export class Map implements OnInit, OnDestroy {
   popup = L.popup();
   markers: L.Marker[] = [];
   activeMenuId: string | null = null;
-  
+  showVisited = true;
+  showPlanned = true;
+  editVisited = false;
+  editPlanned = false;
+
   // Subscription para gerenciar observables
   private placesSubscription?: Subscription;
   
@@ -29,32 +33,40 @@ export class Map implements OnInit, OnDestroy {
   // Ícones personalizados
   private redIcon = L.divIcon({
     html: `<div style="
-      background-color: #ef4444;
-      width: 25px;
-      height: 25px;
-      border-radius: 50% 50% 50% 0;
-      transform: rotate(-45deg);
-      border: 2px solid #fff;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-    "></div>`,
-    className: 'custom-marker',
-    iconSize: [25, 25],
-    iconAnchor: [12, 25]
+      width:22px;height:29px;position:relative;
+    ">
+      <div style="
+        position:absolute;top:0;left:0;
+        width:22px;height:22px;
+        border-radius:50% 50% 50% 0;
+        transform:rotate(-45deg);
+        background:#ef4444;
+        border:2px solid white;
+        box-shadow:0 1px 4px rgba(0,0,0,0.3);
+      "></div>
+    </div>`,
+    className: '',
+    iconSize: [22, 29],
+    iconAnchor: [11, 29]
   });
 
-  private blueIcon = L.divIcon({
+  private purpleIcon = L.divIcon({
     html: `<div style="
-      background-color: #3b82f6;
-      width: 25px;
-      height: 25px;
-      border-radius: 50% 50% 50% 0;
-      transform: rotate(-45deg);
-      border: 2px solid #fff;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-    "></div>`,
-    className: 'custom-marker',
-    iconSize: [25, 25],
-    iconAnchor: [12, 25]
+      width:22px;height:29px;position:relative;
+    ">
+      <div style="
+        position:absolute;top:0;left:0;
+        width:22px;height:22px;
+        border-radius:50% 50% 50% 0;
+        transform:rotate(-45deg);
+        background:#8b5cf6;
+        border:2px solid white;
+        box-shadow:0 1px 4px rgba(0,0,0,0.3);
+      "></div>
+    </div>`,
+    className: '',
+    iconSize: [22, 29],
+    iconAnchor: [11, 29]
   });
 
   constructor(
@@ -125,32 +137,24 @@ export class Map implements OnInit, OnDestroy {
 
     this.places.forEach((place) => {
       // Seleciona o ícone baseado no status
-      const icon = place.status === 'visited' ? this.redIcon : this.blueIcon;
+      const icon = place.status === 'visited' ? this.redIcon : this.purpleIcon;
 
       // Emoji para o popup
       const statusEmoji = place.status === 'visited' ? '✅' : '📋';
       const statusText = place.status === 'visited' ? 'Visitado' : 'Planejado';
-      const statusColor = place.status === 'visited' ? '#10b981' : '#3b82f6';
+      const statusColor = place.status === 'visited' ? '#10b981' : '#8b5cf6';
 
       const marker = L.marker(place.coordinates, { icon })
         .addTo(this.map)
         .bindPopup(
-          `<div style="text-align: center; min-width: 160px; max-width: 180px;">
-            <h3 style="margin: 0 0 8px 0; color: #1f2937; font-weight: bold;">${place.name}</h3>
-            <div style="color: ${statusColor}; font-weight: 600; margin-bottom: 8px;">
-              ${statusEmoji} ${statusText}
+          `<div style="min-width:170px;max-width:200px;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;">
+            <p style="margin:0 0 6px 0;font-size:15px;font-weight:700;color:rgba(255,255,255,0.95);letter-spacing:-0.02em;line-height:1.2;">${place.name}</p>
+            <div style="display:inline-flex;align-items:center;gap:5px;margin-bottom:8px;padding:3px 8px;border-radius:20px;background:${statusColor}22;">
+              <div style="width:6px;height:6px;border-radius:50%;background:${statusColor};"></div>
+              <span style="font-size:11px;font-weight:600;color:${statusColor};letter-spacing:0.02em;">${statusText.toUpperCase()}</span>
             </div>
-            <p style="margin: 8px 0; color: #4b5563; font-size: 14px;">
-              ${place.visitDescription || place.description}
-            </p>
-            ${place.visitDate ?
-              `<div style="color: #10b981; font-size: 12px; margin-top: 8px;">
-                Visitado em ${this.formatDate(place.visitDate)}
-              </div>` :
-              `<div style="color: #3b82f6; font-size: 12px; margin-top: 8px;">
-                Planejado para ${this.formatDate(place.plannedDate!)}
-              </div>`
-            }
+            <p style="margin:0 0 8px 0;font-size:12.5px;line-height:1.45;color:rgba(255,255,255,0.5);letter-spacing:-0.01em;">${(place.visitDescription || place.description).substring(0, 80)}${(place.visitDescription || place.description).length > 80 ? '…' : ''}</p>
+            <p style="margin:0;font-size:11px;color:rgba(255,255,255,0.3);">${place.visitDate ? 'Visitado em ' + this.formatDate(place.visitDate) : 'Planejado para ' + this.formatDate(place.plannedDate!)}</p>
           </div>`
         );
 
@@ -172,7 +176,7 @@ export class Map implements OnInit, OnDestroy {
     const plannedCoordinates = this.plannedPlaces.map(p => p.coordinates);
     if (plannedCoordinates.length > 1) {
       L.polyline(plannedCoordinates, {
-        color: '#3b82f6',
+        color: '#7c3aed',
         weight: 2,
         opacity: 0.6,
         dashArray: '5, 10'

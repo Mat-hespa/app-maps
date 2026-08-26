@@ -21,17 +21,21 @@ export class AddPlace implements OnInit {
   // Ícone personalizado (mesmo usado no map.ts)
   private customIcon = L.divIcon({
     html: `<div style="
-      background-color: #3b82f6;
-      width: 25px;
-      height: 25px;
-      border-radius: 50% 50% 50% 0;
-      transform: rotate(-45deg);
-      border: 2px solid #fff;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-    "></div>`,
-    className: 'custom-marker',
-    iconSize: [25, 25],
-    iconAnchor: [12, 25]
+      width:22px;height:29px;position:relative;
+    ">
+      <div style="
+        position:absolute;top:0;left:0;
+        width:22px;height:22px;
+        border-radius:50% 50% 50% 0;
+        transform:rotate(-45deg);
+        background:#8b5cf6;
+        border:2px solid white;
+        box-shadow:0 1px 4px rgba(0,0,0,0.3);
+      "></div>
+    </div>`,
+    className: '',
+    iconSize: [22, 29],
+    iconAnchor: [11, 29]
   });
 
   // Dados do formulário
