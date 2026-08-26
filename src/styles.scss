@@ -65,6 +65,51 @@ textarea::placeholder {
 .leaflet-popup-content {
   margin: 0 !important;
   padding: 16px 18px !important;
+  width: 220px !important;
+  max-width: calc(100vw - 56px) !important;
+}
+
+.place-popup {
+  width: 100%;
+  max-width: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  text-align: center;
+}
+
+.place-popup__title {
+  margin: 0 0 3px;
+  color: rgba(255,255,255,0.95);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.place-popup__status {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0 auto 4px;
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+
+.place-popup__description {
+  max-width: 100%;
+  margin: 0 0 4px;
+  color: rgba(255,255,255,0.5);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.place-popup__date {
+  margin: 0;
+  color: rgba(255,255,255,0.3);
+  font-size: 11px;
 }
 
 .leaflet-popup-tip-container {

@@ -147,15 +147,16 @@ export class Map implements OnInit, OnDestroy {
       const marker = L.marker(place.coordinates, { icon })
         .addTo(this.map)
         .bindPopup(
-          `<div style="min-width:170px;max-width:200px;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;">
-            <p style="margin:0 0 6px 0;font-size:15px;font-weight:700;color:rgba(255,255,255,0.95);letter-spacing:-0.02em;line-height:1.2;">${place.name}</p>
-            <div style="display:inline-flex;align-items:center;gap:5px;margin-bottom:8px;padding:3px 8px;border-radius:20px;background:${statusColor}22;">
+          `<div class="place-popup">
+            <p class="place-popup__title">${place.name}</p>
+            <div class="place-popup__status" style="background:${statusColor}22;">
               <div style="width:6px;height:6px;border-radius:50%;background:${statusColor};"></div>
-              <span style="font-size:11px;font-weight:600;color:${statusColor};letter-spacing:0.02em;">${statusText.toUpperCase()}</span>
+              <span style="font-size:11px;font-weight:600;color:${statusColor};letter-spacing:0.02em;">${statusEmoji} ${statusText.toUpperCase()}</span>
             </div>
-            <p style="margin:0 0 8px 0;font-size:12.5px;line-height:1.45;color:rgba(255,255,255,0.5);letter-spacing:-0.01em;">${(place.visitDescription || place.description).substring(0, 80)}${(place.visitDescription || place.description).length > 80 ? '…' : ''}</p>
-            <p style="margin:0;font-size:11px;color:rgba(255,255,255,0.3);">${place.visitDate ? 'Visitado em ' + this.formatDate(place.visitDate) : 'Planejado para ' + this.formatDate(place.plannedDate!)}</p>
-          </div>`
+            <p class="place-popup__description">${place.visitDescription || place.description}</p>
+            <p class="place-popup__date">${place.visitDate ? 'Visitado em ' + this.formatDate(place.visitDate) : 'Planejado para ' + this.formatDate(place.plannedDate!)}</p>
+          </div>`,
+          { minWidth: 220, maxWidth: 220, autoPanPadding: [20, 20] }
         );
 
       this.markers.push(marker);

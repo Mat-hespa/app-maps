@@ -3,6 +3,14 @@
   animation: map-content-in 0.45s ease-out both;
 }
 
+.map-header {
+  background: rgba(8,8,15,0.96);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.14);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
 .map-panel {
   border: 1px solid rgba(255,255,255,0.1);
   background: #10101a;
@@ -34,8 +42,9 @@
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding: 2px 2px 8px;
+  padding: 4px 4px 10px;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: 4px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,0.18) transparent;
 }
@@ -68,8 +77,9 @@
 }
 
 .place-card:focus-within {
-  outline: 2px solid rgba(167,139,250,0.8);
-  outline-offset: 2px;
+  outline: none;
+  border-color: rgba(167,139,250,0.9) !important;
+  box-shadow: 0 0 0 2px rgba(167,139,250,0.8);
 }
 
 @keyframes map-content-in {
