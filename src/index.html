@@ -6,8 +6,9 @@
     <base href="/" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
 
-    <!-- Meta tags para atalho na tela inicial - SEM modo app -->
-    <meta name="theme-color" content="#0a0a0f" />
+    <!-- Cor do topo do navegador (Safari pinta a barra com ela) -->
+    <meta name="theme-color" content="#08080f" />
+    <meta name="color-scheme" content="dark" />
     <meta name="apple-mobile-web-app-title" content="Lugares" />
     <link
       rel="stylesheet"
@@ -18,8 +19,12 @@
     <!-- Ícone para o atalho -->
     <link rel="apple-touch-icon" href="/assets/icon-192.png" />
     <link rel="manifest" href="/assets/manifest.json" />
+    <!-- Atalho na tela de início abre como app, em tela cheia.
+         "black-translucent" faz o app ocupar a área do relógio/ilha (sem faixa preta);
+         o conteúdo se afasta dela com env(safe-area-inset-top). -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
     <meta
       name="viewport"

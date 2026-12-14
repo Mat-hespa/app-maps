@@ -1,11 +1,11 @@
 {
-  "name": "App Maps",
-  "short_name": "AppMaps",
-  "description": "Aplicação de mapas",
+  "name": "Nossos Lugares",
+  "short_name": "Lugares",
+  "description": "Os lugares que a gente já foi e ainda vai",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#111827",
-  "theme_color": "#ef4444",
+  "background_color": "#08080f",
+  "theme_color": "#08080f",
   "orientation": "portrait-primary",
   "icons": [
     {
