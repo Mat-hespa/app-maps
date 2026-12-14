@@ -1,190 +1,169 @@
-<div class="min-h-screen text-white" style="background: #08080f; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);">
+<div class="screen" [class.sheet-min]="!sheetOpen">
 
-  <!-- ── Header ── -->
-  <div class="sticky top-0 z-30 px-4 pt-4 pb-3.5"
-       style="background: rgba(8,8,15,0.88); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid rgba(255,255,255,0.07);">
-    <div class="flex items-center gap-3.5 max-w-2xl mx-auto">
-      <button (click)="onCancel()"
-              class="w-9 h-9 flex items-center justify-center rounded-[12px] flex-shrink-0"
-              style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.09);">
-        <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-             style="color: rgba(255,255,255,0.65);">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
-        </svg>
-      </button>
-      <div>
-        <h1 class="text-[1.125rem] font-bold text-white" style="letter-spacing: -0.025em;">Novo Destino</h1>
-        <p class="text-[0.72rem]" style="color: rgba(255,255,255,0.36); letter-spacing: -0.01em;">Planejar uma viagem</p>
-      </div>
-    </div>
-  </div>
+  <!-- Mapa em tela cheia -->
+  <div id="addPlaceMap" class="map" [attr.data-status]="status"></div>
+  <div class="map-vignette"></div>
 
-  <div class="max-w-2xl mx-auto px-4 pt-5 pb-10 space-y-5">
+  <!-- Barra superior: voltar + busca -->
+  <header class="topbar">
+    <button class="icon-btn glass" (click)="onCancel()" aria-label="Voltar">
+      <svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" /></svg>
+    </button>
 
-    <form (ngSubmit)="onSubmit()" class="space-y-5">
-
-      <!-- ── Destino ── -->
-      <div style="position: relative; z-index: 1000;">
-        <label class="block mb-2" style="font-size: 0.6875rem; font-weight: 600; color: rgba(255,255,255,0.35); letter-spacing: 0.10em; text-transform: uppercase;">
-          Destino
-        </label>
-        <div class="flex gap-2.5 relative">
-          <div class="flex-1 relative">
-            <input
-              type="text"
-              [(ngModel)]="newPlace.name"
-              (input)="onSearchChange()"
-              (blur)="hideSuggestions()"
-              name="name"
-              placeholder="Paris, Gramado, Praia do Forte..."
-              class="w-full text-white text-[0.9375rem] outline-none"
-              style="padding: 14px 16px;
-                     border-radius: 16px;
-                     background: rgba(255,255,255,0.06);
-                     border: 1px solid rgba(255,255,255,0.10);
-                     caret-color: #e74c3c;
-                     letter-spacing: -0.01em;
-                     transition: border-color 0.15s ease;"
-              required
-            />
-
-            <!-- Sugestões -->
-            <div *ngIf="showSuggestions"
-                 class="absolute top-full left-0 right-0 rounded-2xl mt-2 overflow-hidden"
-                 style="z-index: 2000; background: #13131f; border: 1px solid rgba(255,255,255,0.10);
-                        box-shadow: 0 16px 48px rgba(0,0,0,0.7), 0 4px 16px rgba(0,0,0,0.4);">
-              <div *ngFor="let place of filteredPlaces"
-                   (mousedown)="selectPlace(place)"
-                   class="px-4 py-3.5 flex items-center gap-3 cursor-pointer active:bg-white/5"
-                   style="border-bottom: 1px solid rgba(255,255,255,0.055);">
-                <div class="w-8 h-8 rounded-[10px] flex items-center justify-center flex-shrink-0"
-                     style="background: rgba(255,255,255,0.07);">
-                  <span class="text-sm">{{ getCategoryIcon(place.category) }}</span>
-                </div>
-                <div>
-                  <div class="text-[0.875rem] font-medium text-white" style="letter-spacing: -0.01em;">{{ place.name }}</div>
-                  <div class="text-[0.7rem] mt-0.5" style="color: rgba(255,255,255,0.38);">
-                    {{ place.country }}{{ place.state ? ' · ' + place.state : '' }}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Search btn -->
-          <button type="button" (click)="searchLocation()"
-                  class="flex-shrink-0 flex items-center justify-center press-effect"
-                  style="width: 50px; height: 50px; border-radius: 16px;
-                         background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
-                         box-shadow: 0 4px 16px rgba(192,57,43,0.4), inset 0 1px 0 rgba(255,255,255,0.18);
-                         border: none; cursor: pointer;">
-            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- ── Mapa ── -->
-      <div>
-        <label class="block mb-2" style="font-size: 0.6875rem; font-weight: 600; color: rgba(255,255,255,0.35); letter-spacing: 0.10em; text-transform: uppercase;">
-          Localização no Mapa
-        </label>
-        <div class="rounded-[20px] overflow-hidden relative"
-             style="border: 1px solid rgba(255,255,255,0.09);
-                    box-shadow: 0 12px 40px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3);">
-          <!-- Top highlight -->
-          <div class="absolute top-0 left-0 right-0 z-10 h-px pointer-events-none"
-               style="background: linear-gradient(90deg, transparent 10%, rgba(255,255,255,0.09) 50%, transparent 90%);"></div>
-          <div id="addPlaceMap" style="height: 52vw; min-height: 200px; max-height: 280px; width: 100%; display: block;"></div>
-        </div>
-        <p class="text-[0.72rem] mt-2" style="color: rgba(255,255,255,0.28); letter-spacing: -0.005em;">
-          Toque no mapa para ajustar a localização
-        </p>
-      </div>
-
-      <!-- ── Data ── -->
-      <div>
-        <label class="block mb-2" style="font-size: 0.6875rem; font-weight: 600; color: rgba(255,255,255,0.35); letter-spacing: 0.10em; text-transform: uppercase;">
-          Data Planejada
-        </label>
+    <div class="search glass" [class.open]="showSuggestions">
+      <form class="search__row" (ngSubmit)="submitSearch()">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         <input
-          type="date"
-          [(ngModel)]="newPlace.plannedDate"
-          name="plannedDate"
-          class="w-full text-white text-[0.9375rem] outline-none"
-          style="padding: 14px 16px;
-                 border-radius: 16px;
-                 background: rgba(255,255,255,0.06);
-                 border: 1px solid rgba(255,255,255,0.10);
-                 letter-spacing: -0.01em;"
-          required
+          [(ngModel)]="query"
+          (ngModelChange)="onQueryChange()"
+          (focus)="showSuggestions = suggestions.length > 0"
+          (blur)="hideSuggestionsSoon()"
+          name="query"
+          placeholder="Para onde? Paris, Gramado…"
+          autocomplete="off"
+          enterkeyhint="search"
         />
-      </div>
+        @if (searching) { <span class="spinner"></span> }
+        @if (query && !searching) {
+          <button type="button" class="clear" (click)="query = ''; onQueryChange()" aria-label="Limpar">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        }
+      </form>
 
-      <!-- ── Descrição ── -->
-      <div>
-        <label class="block mb-2" style="font-size: 0.6875rem; font-weight: 600; color: rgba(255,255,255,0.35); letter-spacing: 0.10em; text-transform: uppercase;">
-          Planos e Expectativas
-        </label>
-        <textarea
-          [(ngModel)]="newPlace.description"
-          name="description"
-          rows="4"
-          placeholder="O que vocês querem fazer lá? Quais são as expectativas?"
-          class="w-full text-white text-[0.9375rem] outline-none resize-none"
-          style="padding: 14px 16px;
-                 border-radius: 16px;
-                 background: rgba(255,255,255,0.06);
-                 border: 1px solid rgba(255,255,255,0.10);
-                 caret-color: #e74c3c;
-                 letter-spacing: -0.01em;
-                 line-height: 1.55;"
-          required
-        ></textarea>
-      </div>
+      @if (showSuggestions) {
+        <ul class="suggestions" role="listbox">
+          @for (s of suggestions; track s.name + s.detail) {
+            <li role="option" (mousedown)="pick(s)">
+              <span class="suggestions__icon">{{ s.icon }}</span>
+              <span class="suggestions__text">
+                <strong>{{ s.name }}</strong>
+                <small>{{ s.detail }}</small>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </header>
 
-      <!-- ── Dica ── -->
-      <div class="flex items-start gap-3.5 rounded-[16px] relative overflow-hidden"
-           style="padding: 14px 16px;
-                  background: rgba(139,92,246,0.06);
-                  border: 1px solid rgba(167,139,250,0.14);">
-        <!-- Left accent -->
-        <div class="absolute left-0 top-3 bottom-3 w-[3px] rounded-full"
-             style="background: linear-gradient(180deg, #a78bfa 0%, rgba(124,58,237,0.2) 100%);"></div>
-        <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-             style="color: #a78bfa;">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
-        <p class="text-[0.8125rem] leading-relaxed" style="color: rgba(255,255,255,0.45); letter-spacing: -0.01em;">
-          Após a visita, você pode marcar o lugar como visitado e adicionar memórias da experiência.
-        </p>
-      </div>
-
-      <!-- ── Botão salvar ── -->
-      <button
-        type="submit"
-        class="w-full press-effect"
-        style="padding: 16px 24px;
-               border-radius: 18px;
-               background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
-               box-shadow: 0 4px 24px rgba(192,57,43,0.45),
-                           inset 0 1px 0 rgba(255,255,255,0.18),
-                           inset 0 -1px 0 rgba(0,0,0,0.25);
-               color: white;
-               font-weight: 600;
-               font-size: 1rem;
-               letter-spacing: -0.01em;
-               border: none;
-               cursor: pointer;
-               margin-top: 4px;"
-        [disabled]="!newPlace.name.trim() || !newPlace.description.trim() || !newPlace.plannedDate"
-      >
-        Salvar Destino
-      </button>
-
-    </form>
-
+  <!-- Controles do mapa -->
+  <div class="map-controls">
+    <button class="icon-btn glass" (click)="useMyLocation()" [class.busy]="locating"
+            aria-label="Usar minha localização" title="Usar minha localização">
+      <svg viewBox="0 0 24 24"><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" fill="currentColor" /></svg>
+    </button>
+    <button class="icon-btn glass style-btn" (click)="cycleMapStyle()" [title]="'Estilo: ' + mapStyleLabel" aria-label="Trocar estilo do mapa">
+      <svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z" /><path d="M3 13l9 5 9-5" /></svg>
+      <span>{{ mapStyleLabel }}</span>
+    </button>
   </div>
+
+  @if (!coordinates) {
+    <div class="hint glass">
+      <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-11a6 6 0 0112 0c0 5.7-6 11-6 11z" /><circle cx="12" cy="10" r="2.2" /></svg>
+      Busque ou toque no mapa para marcar o lugar
+    </div>
+  }
+
+  <!-- Painel do formulário -->
+  <section class="sheet" aria-label="Novo lugar">
+    <button class="sheet__grab" type="button" (click)="sheetOpen = !sheetOpen"
+            [attr.aria-label]="sheetOpen ? 'Recolher formulário' : 'Abrir formulário'">
+      <span class="handle"></span>
+    </button>
+
+    <form class="sheet__body" (ngSubmit)="onSubmit()">
+      <div class="title-row">
+        <div>
+          <h1>{{ status === 'visited' ? 'Registrar viagem' : 'Novo destino' }}</h1>
+          <p>{{ status === 'visited' ? 'Um lugar onde vocês já foram' : 'Um sonho para a lista' }}</p>
+        </div>
+      </div>
+
+      <!-- Vamos ir / Já fomos -->
+      <div class="segmented" role="radiogroup" aria-label="Situação da viagem" [attr.data-on]="status">
+        <span class="segmented__ink"></span>
+        <button type="button" role="radio" [attr.aria-checked]="status === 'planned'"
+                [class.on]="status === 'planned'" (click)="setStatus('planned')">
+          <svg viewBox="0 0 24 24" class="fill"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" /></svg>
+          Vamos ir
+        </button>
+        <button type="button" role="radio" [attr.aria-checked]="status === 'visited'"
+                [class.on]="status === 'visited'" (click)="setStatus('visited')">
+          <svg viewBox="0 0 24 24" class="fill"><path d="M12 21s-7-4.6-9.3-9C1.2 8.9 3 5 6.7 5c2 0 3.4 1.1 4.3 2.4h2C13.9 6.1 15.3 5 17.3 5 21 5 22.8 8.9 21.3 12 19 16.4 12 21 12 21z" /></svg>
+          Já fomos
+        </button>
+      </div>
+
+      <!-- Local escolhido -->
+      <div class="place-card" [class.empty]="!coordinates" [attr.data-status]="status">
+        <span class="place-card__pin">
+          @if (status === 'visited') {
+            <svg viewBox="0 0 24 24" class="fill"><path d="M12 21s-7-4.6-9.3-9C1.2 8.9 3 5 6.7 5c2 0 3.4 1.1 4.3 2.4h2C13.9 6.1 15.3 5 17.3 5 21 5 22.8 8.9 21.3 12 19 16.4 12 21 12 21z" /></svg>
+          } @else {
+            <svg viewBox="0 0 24 24" class="fill"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" /></svg>
+          }
+        </span>
+        <span class="place-card__text">
+          <input class="place-card__name" [(ngModel)]="name" name="name" placeholder="Nome do lugar" />
+          <small>
+            @if (coordinates) {
+              {{ locationLabel || (coordinates[0].toFixed(3) + ', ' + coordinates[1].toFixed(3)) }} · arraste o pin para ajustar
+            } @else {
+              Ainda sem local no mapa
+            }
+          </small>
+        </span>
+      </div>
+
+      <label class="field">
+        <span>{{ status === 'visited' ? 'Quando vocês foram' : 'Quando vão' }}</span>
+        <div class="date-row">
+          <input type="date" [(ngModel)]="date" name="date" required />
+          @if (status === 'planned' && date) { <em>{{ countdownLabel(date) }}</em> }
+        </div>
+      </label>
+
+      <label class="field">
+        <span>{{ status === 'visited' ? 'Nossa história' : 'Planos e expectativas' }}</span>
+        <textarea [(ngModel)]="text" name="text" rows="3"
+                  [placeholder]="status === 'visited' ? 'Como foi? O que vocês mais amaram?' : 'O que vocês querem fazer lá?'"></textarea>
+      </label>
+
+      <!-- Fotos já no cadastro -->
+      @if (status === 'visited') {
+        <div class="field">
+          <span>Fotos <i>(opcional)</i></span>
+          <div class="photo-strip">
+            <label class="photo-add">
+              <input type="file" accept="image/*" multiple hidden (change)="onPhotos($event)" />
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+              <small>Adicionar</small>
+            </label>
+            @for (p of photos; track p.url; let i = $index) {
+              <div class="photo-thumb">
+                <img [src]="p.url" alt="" />
+                <button type="button" (click)="removePhoto(i)" aria-label="Remover foto">
+                  <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+                @if (i === 0) { <span>capa</span> }
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <button class="save" type="submit" [disabled]="!canSave">
+        @if (saving) {
+          <span class="spinner light"></span> {{ saving.step }}
+        } @else {
+          {{ status === 'visited' ? 'Salvar viagem' : 'Salvar destino' }}
+        }
+      </button>
+      @if (!coordinates || !name.trim()) {
+        <p class="missing">{{ !coordinates ? 'Escolha o local no mapa para salvar.' : 'Dê um nome para o lugar.' }}</p>
+      }
+    </form>
+  </section>
 </div>

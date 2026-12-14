@@ -1,0 +1,391 @@
+:host { display: block; }
+
+svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.home {
+  position: fixed;
+  inset: 0;
+  overflow: hidden auto;
+  background: var(--bg-base);
+  color: #fff;
+}
+
+/* ── Mapa de fundo, com um "respirar" lento ── */
+.bg-map-wrap {
+  position: fixed;
+  inset: -4%;
+  animation: drift 28s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.bg-map {
+  width: 100%;
+  height: 100%;
+  background: #0d0f14;
+}
+
+@keyframes drift {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to { transform: scale(1.08) translate3d(-1.5%, 1%, 0); }
+}
+
+.bg-shade {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 107, 107, 0.16), transparent 55%),
+    linear-gradient(180deg, rgba(8, 8, 15, 0.55) 0%, rgba(8, 8, 15, 0.1) 22%, rgba(8, 8, 15, 0.55) 48%, rgba(8, 8, 15, 0.97) 70%, #08080f 100%);
+}
+
+/* ── Marca ── */
+.brand {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: calc(16px + env(safe-area-inset-top)) auto 0;
+  padding: 7px 14px 7px 8px;
+  border-radius: 99px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  background: rgba(18, 18, 28, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: fadeUp 0.5s ease both;
+}
+
+.brand__icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #ff7b7b, #e0443a);
+
+  svg { width: 14px; height: 14px; fill: #fff; stroke: none; }
+}
+
+/* ── Conteúdo ── */
+.content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: 100%;
+  max-width: 420px;
+  min-height: calc(100dvh - 70px - env(safe-area-inset-top));
+  margin: 0 auto;
+  padding: 0 20px calc(28px + env(safe-area-inset-bottom));
+  justify-content: flex-end;
+
+  > * { animation: fadeUp 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+  > :nth-child(2) { animation-delay: 0.06s; }
+  > :nth-child(3) { animation-delay: 0.12s; }
+  > :nth-child(4) { animation-delay: 0.18s; }
+  > :nth-child(5) { animation-delay: 0.24s; }
+  > :nth-child(6) { animation-delay: 0.3s; }
+  > :nth-child(7) { animation-delay: 0.36s; }
+}
+
+/* ── Polaroides ── */
+.polaroids {
+  position: relative;
+  width: 230px;
+  height: 150px;
+  margin-bottom: 18px;
+}
+
+.polaroid {
+  --i: 0;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 118px;
+  margin: 0 0 0 -59px;
+  padding: 6px 6px 22px;
+  background: #f7f3ee;
+  border-radius: 6px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+  transform-origin: 50% 110%;
+  animation: deal 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: calc(0.15s + var(--i) * 0.1s);
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 2px;
+  }
+
+  figcaption {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 4px;
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 600;
+    color: #3b3340;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* leque: a mais recente na frente, ao centro */
+.polaroid:nth-child(1) { z-index: 3; --r: -2deg; --x: 0px; }
+.polaroid:nth-child(2) { z-index: 2; --r: -13deg; --x: -58px; }
+.polaroid:nth-child(3) { z-index: 1; --r: 11deg; --x: 58px; }
+.polaroid { transform: translateX(var(--x)) rotate(var(--r)); }
+
+.polaroids[data-count='2'] {
+  .polaroid:nth-child(1) { --x: 28px; --r: 5deg; }
+  .polaroid:nth-child(2) { --x: -32px; --r: -8deg; }
+}
+
+@keyframes deal {
+  from { opacity: 0; transform: translateY(40px) rotate(0deg) scale(0.8); }
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.heart {
+  display: inline-block;
+  font-size: 0.8em;
+  animation: beat 2.4s ease-in-out infinite;
+}
+
+@keyframes beat {
+  0%, 60%, 100% { transform: scale(1); }
+  10%, 30% { transform: scale(1.18); }
+  20% { transform: scale(1.05); }
+}
+
+.subtitle {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* ── Números ── */
+.stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 22px;
+  opacity: 0.4;
+  transition: opacity 0.4s ease;
+
+  &.ready { opacity: 1; }
+
+  div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  strong {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  span {
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  i {
+    width: 1px;
+    height: 28px;
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* ── Próxima viagem ── */
+.next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 22px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  text-align: left;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(96, 165, 250, 0.08));
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.next--last {
+  background: linear-gradient(135deg, rgba(255, 107, 107, 0.16), rgba(255, 107, 107, 0.04));
+  border-color: rgba(255, 107, 107, 0.22);
+
+  .next__icon { background: rgba(255, 107, 107, 0.2); color: #ffb4b4; }
+}
+
+.next__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: rgba(139, 92, 246, 0.25);
+  color: #ddd6fe;
+
+  svg { fill: currentColor; stroke: none; }
+}
+
+.next__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  small { font-size: 11.5px; color: rgba(255, 255, 255, 0.5); }
+  strong {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.next__when {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+
+  strong {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    color: #ddd6fe;
+  }
+
+  small { font-size: 11px; color: rgba(255, 255, 255, 0.5); margin-top: 3px; }
+}
+
+.next__date { font-size: 12.5px; color: rgba(255, 255, 255, 0.55); }
+
+/* ── Frase ── */
+.quote {
+  position: relative;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 14px 18px;
+  border-radius: 20px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 14px;
+    bottom: 14px;
+    width: 3px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #ff6b6b, rgba(255, 107, 107, 0.2));
+  }
+
+  small {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.3);
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 500;
+  }
+}
+
+/* ── Botão principal ── */
+.cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 18px;
+  padding: 17px;
+  border-radius: 20px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #ff6b6b, #e0443a);
+  box-shadow: 0 12px 34px rgba(224, 68, 58, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+
+  svg { transition: transform 0.2s ease; }
+  &:hover svg { transform: translateX(4px); }
+  &:active { transform: scale(0.97); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+/* ── Computador: conteúdo à esquerda, mapa à direita ── */
+@media (min-width: 900px) {
+  .bg-shade {
+    background:
+      radial-gradient(ellipse at 0% 0%, rgba(255, 107, 107, 0.14), transparent 50%),
+      linear-gradient(90deg, #08080f 0%, rgba(8, 8, 15, 0.92) 30%, rgba(8, 8, 15, 0.25) 55%, rgba(8, 8, 15, 0.1) 100%);
+  }
+
+  .brand { margin: 28px 0 0 56px; }
+
+  .content {
+    position: absolute;
+    left: 56px;
+    top: 0;
+    bottom: 0;
+    margin: 0;
+    max-width: 420px;
+    min-height: 0;
+    justify-content: center;
+    align-items: flex-start;
+    text-align: left;
+    padding-top: 40px;
+  }
+
+  .polaroids { margin-left: 50px; }
+  h1 { font-size: 56px; }
+}

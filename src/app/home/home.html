@@ -1,106 +1,84 @@
-<div class="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
-     style="background: #08080f; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);">
+<div class="home">
 
-  <!-- Atmospheric background -->
-  <div class="absolute inset-0 pointer-events-none overflow-hidden">
-    <!-- Primary radial glow (top) -->
-    <div class="absolute" style="top: -15%; left: 50%; transform: translateX(-50%); width: 140%; height: 65%;
-         background: radial-gradient(ellipse at 50% 0%, rgba(192,57,43,0.22) 0%, rgba(192,57,43,0.05) 45%, transparent 70%);"></div>
-    <!-- Secondary glow (bottom-left) -->
-    <div class="absolute" style="bottom: -5%; left: -10%; width: 70%; height: 50%;
-         background: radial-gradient(ellipse at 0% 100%, rgba(192,57,43,0.07) 0%, transparent 60%);"></div>
-    <!-- Horizontal separator line -->
-    <div class="absolute" style="top: 0; left: 0; right: 0; height: 1px;
-         background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.04) 50%, transparent 100%);"></div>
+  <!-- Mapa de vocês ao fundo -->
+  <div class="bg-map-wrap" aria-hidden="true">
+    <div id="homeMap" class="bg-map"></div>
   </div>
+  <div class="bg-shade"></div>
 
-  <!-- Content -->
-  <div class="relative z-10 w-full max-w-sm mx-auto px-6 flex flex-col items-center gap-9 animate-fade-up">
+  <!-- Marca -->
+  <header class="brand">
+    <span class="brand__icon">
+      <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.3-9C1.2 8.9 3 5 6.7 5c2 0 3.4 1.1 4.3 2.4h2C13.9 6.1 15.3 5 17.3 5 21 5 22.8 8.9 21.3 12 19 16.4 12 21 12 21z" /></svg>
+    </span>
+    Nossos Lugares
+  </header>
 
-    <!-- Logo + Title -->
-    <div class="flex flex-col items-center gap-5">
+  <main class="content">
 
-      <!-- Icon with glow ring -->
-      <div class="relative">
-        <!-- Outer halo -->
-        <div class="absolute -inset-3 rounded-[36px] opacity-60"
-             style="background: radial-gradient(ellipse at 50% 50%, rgba(192,57,43,0.3) 0%, transparent 65%);"></div>
-        <!-- Icon container -->
-        <div class="relative w-[88px] h-[88px] rounded-[26px] flex items-center justify-center"
-             style="background: linear-gradient(145deg, #d44235 0%, #a93226 55%, #c0392b 100%);
-                    box-shadow: 0 16px 48px rgba(192,57,43,0.55),
-                                0 4px 12px rgba(0,0,0,0.4),
-                                inset 0 1px 0 rgba(255,255,255,0.22),
-                                inset 0 -1px 0 rgba(0,0,0,0.25);">
-          <svg class="w-11 h-11" fill="none" stroke="white" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"
-              d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/>
-          </svg>
-        </div>
+    <!-- Polaroides das últimas viagens -->
+    @if (covers.length) {
+      <div class="polaroids" [attr.data-count]="covers.length">
+        @for (place of covers; track placeKey(place); let i = $index) {
+          <figure class="polaroid" [style.--i]="i">
+            <img [src]="place.coverThumb" alt="" />
+            <figcaption>{{ place.name }}</figcaption>
+          </figure>
+        }
       </div>
+    }
 
-      <!-- Headline -->
-      <div class="text-center">
-        <h1 class="text-[2.5rem] font-bold text-white leading-none mb-2"
-            style="letter-spacing: -0.035em;">
-          Oi, Amor 🤍
-        </h1>
-        <p class="text-[0.9375rem]" style="color: rgba(255,255,255,0.38); letter-spacing: -0.01em;">
-          Nosso cantinho das viagens
-        </p>
-      </div>
+    <h1>Oi, Amor <span class="heart">🤍</span></h1>
+    <p class="subtitle">Nosso cantinho das viagens</p>
+
+    <!-- Números -->
+    <div class="stats" [class.ready]="loaded">
+      <div><strong>{{ stats.visited }}</strong><span>lugares juntos</span></div>
+      <i></i>
+      <div><strong>{{ stats.km.toLocaleString('pt-BR') }}</strong><span>km de história</span></div>
+      @if (stats.photos) {
+        <i></i>
+        <div><strong>{{ stats.photos }}</strong><span>fotos</span></div>
+      }
     </div>
 
-    <!-- Quote card -->
-    <div class="w-full rounded-3xl relative overflow-hidden"
-         style="background: rgba(255,255,255,0.04);
-                border: 1px solid rgba(255,255,255,0.09);
-                box-shadow: 0 2px 20px rgba(0,0,0,0.3);">
-      <!-- Top highlight -->
-      <div class="absolute top-0 left-6 right-6 h-px"
-           style="background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 50%, transparent 100%);"></div>
-      <!-- Left accent -->
-      <div class="absolute left-0 top-4 bottom-4 w-[3px] rounded-full"
-           style="background: linear-gradient(180deg, #e74c3c 0%, rgba(192,57,43,0.3) 100%);"></div>
-
-      <div class="px-6 py-5">
-        <p class="text-[0.65rem] font-semibold mb-3 tracking-[0.12em] uppercase"
-           style="color: rgba(255,255,255,0.22);">nossa frase</p>
-        <p class="text-[1.0625rem] font-semibold text-white leading-snug"
-           style="letter-spacing: -0.02em;">
-          "Eu te amo em Libras 🤟🏻"
-        </p>
+    <!-- Próxima viagem -->
+    @if (nextTrip) {
+      <div class="next">
+        <span class="next__icon">
+          <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" /></svg>
+        </span>
+        <span class="next__text">
+          <small>Próxima aventura</small>
+          <strong>{{ nextTrip.name }}</strong>
+        </span>
+        <span class="next__when">
+          <strong>{{ daysUntil(nextTrip.plannedDate) }}</strong>
+          <small>{{ daysUntil(nextTrip.plannedDate) === 1 ? 'dia' : 'dias' }}</small>
+        </span>
       </div>
-    </div>
-
-    <!-- CTA -->
-    <div class="w-full flex flex-col items-center gap-5">
-      <button
-        (click)="navigateToMap()"
-        class="w-full press-effect"
-        style="padding: 17px 24px;
-               border-radius: 18px;
-               background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
-               box-shadow: 0 4px 24px rgba(192,57,43,0.5),
-                           0 1px 0 rgba(255,255,255,0.18) inset,
-                           0 -1px 0 rgba(0,0,0,0.3) inset;
-               color: white;
-               font-weight: 600;
-               font-size: 1rem;
-               letter-spacing: -0.01em;
-               border: none;
-               cursor: pointer;"
-      >
-        Ver nossos lugares ✈️
-      </button>
-
-      <!-- Indicator dots -->
-      <div class="flex items-center justify-center gap-1.5">
-        <div class="w-1.5 h-1.5 rounded-full" style="background: rgba(255,255,255,0.12);"></div>
-        <div class="w-5 h-1.5 rounded-full" style="background: rgba(192,57,43,0.65);"></div>
-        <div class="w-1.5 h-1.5 rounded-full" style="background: rgba(255,255,255,0.12);"></div>
+    } @else if (lastTrip) {
+      <div class="next next--last">
+        <span class="next__icon">
+          <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.3-9C1.2 8.9 3 5 6.7 5c2 0 3.4 1.1 4.3 2.4h2C13.9 6.1 15.3 5 17.3 5 21 5 22.8 8.9 21.3 12 19 16.4 12 21 12 21z" /></svg>
+        </span>
+        <span class="next__text">
+          <small>Última viagem</small>
+          <strong>{{ lastTrip.name }}</strong>
+        </span>
+        <span class="next__date">{{ formatDate(lastTrip.visitDate) }}</span>
       </div>
-    </div>
+    }
 
-  </div>
+    <!-- Nossa frase -->
+    <blockquote class="quote">
+      <small>nossa frase</small>
+      <p>“Eu te amo em Libras 🤟🏻”</p>
+    </blockquote>
+
+    <button class="cta" (click)="navigateToMap()">
+      Ver nossos lugares
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+    </button>
+  </main>
 </div>

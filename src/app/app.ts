@@ -3,10 +3,11 @@ import { RouterOutlet } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { LoadingComponent } from './shared/loading.component';
 import { LoadingService } from './services/loading.service';
+import { UiHostComponent } from './shared/ui-host.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, CommonModule, LoadingComponent],
+  imports: [RouterOutlet, CommonModule, LoadingComponent, UiHostComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })

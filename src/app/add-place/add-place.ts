@@ -1,330 +1,361 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { AfterViewInit, Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import * as L from 'leaflet';
 import { PlaceData, PLACES_DATABASE, normalizeText } from '../shared/places';
-import { PlacesService, Place } from '../services/places.service';
-import { LoadingService } from '../services/loading.service';
+import { PlacesService, Place, todayIso } from '../services/places.service';
+import { PhotosService } from '../services/photos.service';
+import { UiService } from '../shared/ui.service';
+import { isDemo } from '../services/demo';
+import { MapStyle, MAP_STYLES, TILES, applyMapStyle, pinIcon, savedMapStyle } from '../shared/map-tiles';
+import { countdownLabel } from '../shared/format';
+
+interface Suggestion {
+  name: string;
+  detail: string;
+  coordinates: [number, number];
+  icon: string;
+  category?: PlaceData['category'];
+}
+
+const CATEGORY_ICON: Record<string, string> = {
+  beach: '🏖️', mountain: '🏔️', historic: '🏛️', cultural: '🎭', nature: '🌿', city: '🏙️'
+};
 
 @Component({
   selector: 'app-add-place',
   templateUrl: './add-place.html',
   styleUrls: ['./add-place.scss'],
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   standalone: true
 })
-export class AddPlace implements OnInit {
+export class AddPlace implements AfterViewInit, OnDestroy {
+  private router = inject(Router);
+  private placesService = inject(PlacesService);
+  private photosService = inject(PhotosService);
+  private ui = inject(UiService);
+
   map!: L.Map;
-  currentMarker?: L.Marker;
+  private marker?: L.Marker;
+  private tileLayers: L.TileLayer[] = [];
+  private otherPlaces = L.layerGroup();
+  mapStyle: MapStyle = savedMapStyle();
 
-  // Ícone personalizado (mesmo usado no map.ts)
-  private customIcon = L.divIcon({
-    html: `<div style="
-      width:22px;height:29px;position:relative;
-    ">
-      <div style="
-        position:absolute;top:0;left:0;
-        width:22px;height:22px;
-        border-radius:50% 50% 50% 0;
-        transform:rotate(-45deg);
-        background:#8b5cf6;
-        border:2px solid white;
-        box-shadow:0 1px 4px rgba(0,0,0,0.3);
-      "></div>
-    </div>`,
-    className: '',
-    iconSize: [22, 29],
-    iconAnchor: [11, 29]
-  });
+  // formulário
+  status: 'planned' | 'visited' = 'planned';
+  name = '';
+  date = '';
+  text = '';
+  private autoText = '';
+  coordinates: [number, number] | null = null;
+  locationLabel = '';
 
-  // Dados do formulário
-  newPlace: Place = {
-    id: '',
-    name: '',
-    description: '',
-    coordinates: [-14.235, -51.9253], // centro do Brasil
-    status: 'planned',
-    plannedDate: ''
-  };
-
-  // Autocomplete
+  // busca
+  query = '';
+  suggestions: Suggestion[] = [];
+  searching = false;
   showSuggestions = false;
-  filteredPlaces: PlaceData[] = [];
-  searchQuery = '';
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private searchSeq = 0;
 
-  constructor(
-    private router: Router,
-    private placesService: PlacesService,
-    private loadingService: LoadingService
-  ) {}
+  // fotos (só para "já fomos")
+  photos: { file: File; url: string }[] = [];
+  saving: { step: string } | null = null;
+  sheetOpen = true;
+  locating = false;
 
-  ngOnInit(): void {
-    // Garantir que a página comece sempre no topo
-    this.scrollToTop();
-    this.initializeMap();
+  countdownLabel = countdownLabel;
+
+  get mapStyleLabel(): string {
+    return TILES[this.mapStyle].label;
+  }
+
+  get canSave(): boolean {
+    return !!this.name.trim() && !!this.coordinates && !!this.date && !this.saving;
+  }
+
+  ngAfterViewInit(): void {
     this.setDefaultDate();
+    this.map = L.map('addPlaceMap', { zoomControl: false, worldCopyJump: true, minZoom: 2 })
+      .setView([-14.235, -51.9253], 4);
+    this.map.attributionControl.setPrefix(false);
+    this.tileLayers = applyMapStyle(this.map, this.mapStyle);
+    this.otherPlaces.addTo(this.map);
+    this.map.on('click', (e: L.LeafletMouseEvent) => this.onMapClick(e));
+
+    // começa enquadrando os lugares de vocês na parte do mapa que fica visível
+    const existing = this.placesService.snapshot;
+    if (existing.length) {
+      const mobile = window.innerWidth < 900;
+      this.map.fitBounds(L.latLngBounds(existing.map(p => p.coordinates)), {
+        paddingTopLeft: mobile ? [30, 80] : [440, 80],
+        paddingBottomRight: mobile ? [30, window.innerHeight * 0.62] : [60, 60],
+        maxZoom: 6,
+        animate: false
+      });
+    }
+
+    // os lugares que vocês já têm aparecem apagados, como referência
+    for (const place of existing) {
+      L.marker(place.coordinates, {
+        icon: pinIcon(place, false, 'trip-pin--small trip-pin--ghost'),
+        interactive: false
+      }).addTo(this.otherPlaces);
+    }
+    setTimeout(() => this.map.invalidateSize(), 100);
   }
 
-  // Método para garantir scroll para o topo
-  private scrollToTop(): void {
-    // Múltiplas abordagens para garantir compatibilidade
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
+  ngOnDestroy(): void {
+    clearTimeout(this.searchTimer);
+    this.photos.forEach(p => URL.revokeObjectURL(p.url));
+    this.map?.remove();
   }
 
-  // Inicializar mapa
-  initializeMap(): void {
-    this.map = L.map('addPlaceMap').setView([-14.235, -51.9253], 5);
+  cycleMapStyle(): void {
+    this.mapStyle = MAP_STYLES[(MAP_STYLES.indexOf(this.mapStyle) + 1) % MAP_STYLES.length];
+    localStorage.setItem('mapStyle', this.mapStyle);
+    this.tileLayers = applyMapStyle(this.map, this.mapStyle, this.tileLayers);
+  }
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  // ── Busca ──────────────────────────────────────────
+
+  onQueryChange(): void {
+    clearTimeout(this.searchTimer);
+    const q = this.query.trim();
+    if (q.length < 2) {
+      this.suggestions = [];
+      this.showSuggestions = false;
+      return;
+    }
+    const nq = normalizeText(q);
+    this.suggestions = PLACES_DATABASE
+      .filter(p => normalizeText(p.name).includes(nq) || normalizeText(p.country).includes(nq)
+        || (p.state ? normalizeText(p.state).includes(nq) : false))
+      .slice(0, 6)
+      .map(p => ({
+        name: p.name,
+        detail: p.country + (p.state ? ' · ' + p.state : ''),
+        coordinates: p.coordinates,
+        icon: CATEGORY_ICON[p.category] || '📍',
+        category: p.category
+      }));
+    this.showSuggestions = true;
+
+    // complementa com o OpenStreetMap (qualquer lugar do mundo), esperando a pessoa parar de digitar
+    if (q.length >= 3) {
+      const seq = ++this.searchSeq;
+      this.searchTimer = setTimeout(() => this.searchOnline(q, seq), 450);
+    }
+  }
+
+  private async searchOnline(q: string, seq: number): Promise<void> {
+    this.searching = true;
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&accept-language=pt-BR&q=${encodeURIComponent(q)}`;
+      const data: any[] = await fetch(url).then(r => r.json());
+      if (seq !== this.searchSeq) return;
+      const known = new Set(this.suggestions.map(s => normalizeText(s.name)));
+      const online = data
+        .map(d => ({
+          name: d.name || d.display_name.split(',')[0],
+          detail: [d.address?.state, d.address?.country].filter(Boolean).join(' · '),
+          coordinates: [parseFloat(d.lat), parseFloat(d.lon)] as [number, number],
+          icon: '📍'
+        }))
+        .filter(s => !known.has(normalizeText(s.name)));
+      this.suggestions = [...this.suggestions, ...online].slice(0, 8);
+      this.showSuggestions = this.suggestions.length > 0;
+    } catch {
+      /* sem internet: fica só a lista local */
+    } finally {
+      if (seq === this.searchSeq) this.searching = false;
+    }
+  }
+
+  submitSearch(): void {
+    if (this.suggestions.length) this.pick(this.suggestions[0]);
+  }
+
+  pick(s: Suggestion): void {
+    // cancela buscas online ainda pendentes, para a lista não reabrir
+    clearTimeout(this.searchTimer);
+    this.searchSeq++;
+    this.searching = false;
+    this.query = s.name;
+    this.showSuggestions = false;
+    this.name = s.name;
+    this.locationLabel = s.detail;
+    if ((!this.text.trim() || this.text === this.autoText) && s.category && this.status === 'planned') {
+      this.text = this.autoText = this.suggestionText(s.name, s.category);
+    }
+    this.setLocation(s.coordinates, 10);
+    (document.activeElement as HTMLElement)?.blur?.();
+  }
+
+  hideSuggestionsSoon(): void {
+    setTimeout(() => (this.showSuggestions = false), 180);
+  }
+
+  private suggestionText(name: string, category: PlaceData['category']): string {
+    const texts: Record<string, string> = {
+      beach: `Explorar as praias de ${name}, relaxar e curtir o sol.`,
+      mountain: `Conhecer as montanhas de ${name}, fazer trilhas e respirar ar puro.`,
+      historic: `Descobrir a história de ${name}: monumentos, museus e ruas antigas.`,
+      cultural: `Viver a cultura de ${name}: arte, comida e tradições.`,
+      nature: `Explorar a natureza de ${name}.`,
+      city: `Conhecer ${name}, os pontos turísticos e os cantinhos escondidos.`
+    };
+    return texts[category] || '';
+  }
+
+  // ── Mapa ───────────────────────────────────────────
+
+  private setLocation(coords: [number, number], zoom?: number): void {
+    this.coordinates = coords;
+    this.updateMarker();
+    const z = zoom ?? Math.max(this.map.getZoom(), 8);
+    // no celular o painel cobre a parte de baixo: sobe o ponto
+    const mobile = window.innerWidth < 900;
+    const offset = mobile ? L.point(0, this.sheetOpen ? window.innerHeight * 0.22 : 60) : L.point(-210, 0);
+    const target = this.map.unproject(this.map.project(coords, z).add(offset), z);
+    this.map.flyTo(target, z, { duration: 0.8 });
+  }
+
+  private updateMarker(): void {
+    if (!this.coordinates) return;
+    this.marker?.remove();
+    this.marker = L.marker(this.coordinates, {
+      icon: pinIcon({ status: this.status }, true, 'trip-pin--new'),
+      draggable: true,
+      zIndexOffset: 5000
     }).addTo(this.map);
-
-    // Força o recálculo do tamanho do mapa
-    setTimeout(() => {
-      this.map.invalidateSize();
-    }, 100);
-
-    // Event listener para cliques no mapa
-    this.map.on('click', (e: L.LeafletMouseEvent) => {
-      this.onMapClick(e);
+    this.marker.on('dragend', () => {
+      const ll = this.marker!.getLatLng();
+      this.coordinates = [ll.lat, ll.lng];
+      this.reverseGeocode(ll.lat, ll.lng, false);
     });
   }
 
-  // Busca de lugares com autocomplete
-  onSearchChange(): void {
-    this.searchQuery = this.newPlace.name;
-
-    if (this.searchQuery.length >= 2) {
-      const normalizedQuery = normalizeText(this.searchQuery);
-
-      this.filteredPlaces = PLACES_DATABASE
-        .filter(place => {
-          const normalizedName = normalizeText(place.name);
-          const normalizedCountry = normalizeText(place.country);
-          const normalizedState = place.state ? normalizeText(place.state) : '';
-
-          return normalizedName.includes(normalizedQuery) ||
-                 normalizedCountry.includes(normalizedQuery) ||
-                 normalizedState.includes(normalizedQuery);
-        })
-        .slice(0, 10); // Limitar a 10 resultados
-
-      this.showSuggestions = this.filteredPlaces.length > 0;
-    } else {
-      this.showSuggestions = false;
-      this.filteredPlaces = [];
-    }
-  }
-
-  // Selecionar lugar do autocomplete
-  selectPlace(place: PlaceData): void {
-    this.newPlace.name = place.name;
-    this.newPlace.coordinates = [place.coordinates[0], place.coordinates[1]];
-    this.searchQuery = place.name;
+  private onMapClick(e: L.LeafletMouseEvent): void {
     this.showSuggestions = false;
-    this.filteredPlaces = [];
+    this.coordinates = [e.latlng.lat, e.latlng.lng];
+    this.updateMarker();
+    this.reverseGeocode(e.latlng.lat, e.latlng.lng, !this.name.trim());
+  }
 
-    // Atualizar mapa
-    this.updateMapLocation(place.coordinates[0], place.coordinates[1]);
-
-    // Auto-completar descrição baseada na categoria
-    if (!this.newPlace.description) {
-      this.generateDescriptionSuggestion(place);
+  private async reverseGeocode(lat: number, lon: number, fillName: boolean): Promise<void> {
+    try {
+      const data = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=pt-BR&lat=${lat}&lon=${lon}`)
+        .then(r => r.json());
+      const a = data?.address || {};
+      const place = a.city || a.town || a.village || a.municipality || a.state || a.country || 'Local selecionado';
+      this.locationLabel = [a.state, a.country].filter(Boolean).join(' · ');
+      if (fillName) {
+        this.name = place;
+        this.query = place;
+      }
+    } catch {
+      if (fillName) this.name = 'Local selecionado';
     }
-
-    // Rolar até o mapa quando selecionar do autocomplete
-    this.scrollToMap();
   }
 
-  // Gerar sugestão de descrição baseada na categoria
-  generateDescriptionSuggestion(place: PlaceData): void {
-    const suggestions = {
-      'beach': `Explorar as praias de ${place.name}. Relaxar, curtir o sol e aproveitar as águas cristalinas.`,
-      'mountain': `Conhecer as montanhas de ${place.name}. Fazer trilhas, apreciar a natureza e o ar puro.`,
-      'historic': `Descobrir a história de ${place.name}. Visitar monumentos, museus e locais históricos.`,
-      'cultural': `Vivenciar a cultura de ${place.name}. Conhecer a arte local, gastronomia e tradições.`,
-      'nature': `Explorar a natureza de ${place.name}. Fazer ecoturismo e conectar-se com o meio ambiente.`,
-      'city': `Conhecer ${place.name}. Explorar a cidade, pontos turísticos e experiências urbanas.`
-    };
-
-    this.newPlace.description = suggestions[place.category] || `Conhecer e explorar ${place.name}.`;
+  useMyLocation(): void {
+    if (!navigator.geolocation) {
+      this.ui.toast('Este aparelho não informa a localização.', 'error');
+      return;
+    }
+    this.locating = true;
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        this.locating = false;
+        const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        this.setLocation(coords, 12);
+        this.reverseGeocode(coords[0], coords[1], !this.name.trim());
+      },
+      () => {
+        this.locating = false;
+        this.ui.toast('Não consegui pegar sua localização.', 'error');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   }
 
-  // Buscar localização (pesquisa externa)
-  searchLocation(): void {
-    if (this.newPlace.name.trim()) {
-      // Sempre rolar para o mapa quando clicar na lupa
-      this.scrollToMap();
+  // ── Formulário ─────────────────────────────────────
 
-      // Buscar primeiro no banco de dados local usando busca sem acento
-      const normalizedSearchName = normalizeText(this.newPlace.name);
-      const localPlace = PLACES_DATABASE.find(place =>
-        normalizeText(place.name) === normalizedSearchName
-      );
+  setStatus(status: 'planned' | 'visited'): void {
+    if (this.status === status) return;
+    this.status = status;
+    if (status === 'visited') this.date = todayIso();
+    else this.setDefaultDate();
+    // texto sugerido automaticamente é de "planos": some ao trocar para "já fomos"
+    if (status === 'visited' && this.autoText && this.text === this.autoText) this.text = '';
+    this.updateMarker();
+  }
 
-      if (localPlace) {
-        this.selectPlace(localPlace);
-        return;
+  private setDefaultDate(): void {
+    const d = new Date(Date.now() + 30 * 86_400_000);
+    this.date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  onPhotos(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files || []).filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    input.value = '';
+    this.photos = [...this.photos, ...files.map(file => ({ file, url: URL.createObjectURL(file) }))];
+  }
+
+  removePhoto(index: number): void {
+    URL.revokeObjectURL(this.photos[index].url);
+    this.photos = this.photos.filter((_, i) => i !== index);
+  }
+
+  async onSubmit(): Promise<void> {
+    if (!this.canSave || !this.coordinates) return;
+    const visited = this.status === 'visited';
+    const text = this.text.trim();
+    const data: Omit<Place, '_id' | 'createdAt' | 'updatedAt'> = visited
+      ? {
+          name: this.name.trim(),
+          description: text || `Nossa viagem para ${this.name.trim()}`,
+          visitDescription: text,
+          coordinates: this.coordinates,
+          status: 'visited',
+          visitDate: this.date
+        }
+      : {
+          name: this.name.trim(),
+          description: text || `Conhecer ${this.name.trim()}`,
+          coordinates: this.coordinates,
+          status: 'planned',
+          plannedDate: this.date
+        };
+
+    this.saving = { step: 'Salvando lugar…' };
+    try {
+      const created = await new Promise<Place>((resolve, reject) =>
+        this.placesService.createPlace(data).subscribe({ next: resolve, error: reject }));
+
+      if (visited && this.photos.length) {
+        try {
+          await this.photosService.add(created, this.photos.map(p => p.file), (done, total) => {
+            this.saving = { step: `Enviando foto ${Math.min(done + 1, total)} de ${total}…` };
+          });
+        } catch (err) {
+          console.error('Erro ao enviar fotos', err);
+          this.ui.toast('O lugar foi salvo, mas as fotos não. Tente de novo pelo álbum.', 'error', 5000);
+        }
       }
 
-      // Se não encontrar localmente, usar Nominatim API
-      const query = encodeURIComponent(this.newPlace.name);
-      fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1`)
-        .then(response => response.json())
-        .then(data => {
-          if (data && data.length > 0) {
-            const lat = parseFloat(data[0].lat);
-            const lon = parseFloat(data[0].lon);
-            this.newPlace.coordinates = [lat, lon];
-            this.updateMapLocation(lat, lon);
-          } else {
-            alert('Local não encontrado. Tente clicar no mapa ou usar outro nome.');
-          }
-        })
-        .catch(error => {
-          console.error('Erro na busca:', error);
-          alert('Erro ao buscar local. Tente clicar no mapa.');
-        });
+      this.ui.toast(visited ? `${data.name} entrou para a nossa história 🤍` : `${data.name} está nos nossos planos ✈️`, 'ok', 3200);
+      this.router.navigateByUrl(isDemo ? '/mapa?demo' : '/mapa');
+    } catch (err) {
+      console.error('Erro ao criar lugar:', err);
+      this.ui.toast('Erro ao salvar o lugar. Tente novamente.', 'error');
+      this.saving = null;
     }
   }
 
-  // Rolar página até o mapa
-  scrollToMap(): void {
-    setTimeout(() => {
-      const mapElement = document.getElementById('addPlaceMap');
-      if (mapElement) {
-        mapElement.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center'
-        });
-      }
-    }, 100);
-  }
-
-  // Ocultar sugestões quando clicar fora
-  hideSuggestions(): void {
-    setTimeout(() => {
-      this.showSuggestions = false;
-    }, 200);
-  }
-
-  // Atualizar localização no mapa
-  updateMapLocation(lat: number, lon: number): void {
-    // Remover marcador anterior
-    if (this.currentMarker) {
-      this.map.removeLayer(this.currentMarker);
-    }
-
-    // Adicionar novo marcador com o ícone personalizado
-    this.currentMarker = L.marker([lat, lon], { icon: this.customIcon }).addTo(this.map);
-
-    // Centralizar mapa na nova localização
-    this.map.setView([lat, lon], 10);
-  }
-
-  // Clique no mapa
-  onMapClick(e: L.LeafletMouseEvent): void {
-    const { lat, lng } = e.latlng;
-    this.newPlace.coordinates = [lat, lng];
-    this.updateMapLocation(lat, lng);
-
-    // Buscar nome do local clicado (reverse geocoding)
-    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
-      .then(response => response.json())
-      .then(data => {
-        if (data && data.display_name) {
-          const locationName = this.extractLocationName(data);
-          if (!this.newPlace.name || this.newPlace.name.trim() === '') {
-            this.newPlace.name = locationName;
-            this.searchQuery = locationName;
-          }
-        }
-      })
-      .catch(error => console.error('Erro no reverse geocoding:', error));
-  }
-
-  // Extrair nome relevante da localização
-  extractLocationName(data: any): string {
-    // Priorizar cidade, depois estado/região, depois país
-    return data.address?.city ||
-           data.address?.town ||
-           data.address?.village ||
-           data.address?.state ||
-           data.address?.country ||
-           'Local Selecionado';
-  }
-
-  // Definir data padrão
-  setDefaultDate(): void {
-    const today = new Date();
-    const futureDate = new Date(today.getTime() + (30 * 24 * 60 * 60 * 1000)); // 30 dias no futuro
-
-    // Usar getFullYear, getMonth, getDate para evitar problemas de timezone
-    const year = futureDate.getFullYear();
-    const month = String(futureDate.getMonth() + 1).padStart(2, '0');
-    const day = String(futureDate.getDate()).padStart(2, '0');
-
-    this.newPlace.plannedDate = `${year}-${month}-${day}`;
-  }
-
-  // Submeter formulário
-  onSubmit(): void {
-    if (this.newPlace.name.trim() && this.newPlace.description.trim()) {
-      // Remover o ID local já que o MongoDB irá gerar seu próprio _id
-      const placeToCreate = {
-        name: this.newPlace.name,
-        description: this.newPlace.description,
-        coordinates: this.newPlace.coordinates,
-        status: this.newPlace.status as 'planned' | 'visited',
-        plannedDate: this.newPlace.plannedDate
-      };
-
-      this.placesService.createPlace(placeToCreate).subscribe({
-        next: (response) => {
-          console.log('Lugar criado com sucesso:', response);
-          // Voltar para a página principal
-          this.router.navigate(['/mapa']);
-        },
-        error: (error) => {
-          console.error('Erro ao criar lugar:', error);
-          alert('Erro ao salvar o lugar. Tente novamente.');
-        }
-      });
-    }
-  }
-
-  // Cancelar e voltar
   onCancel(): void {
-    this.router.navigate(['/mapa']);
-  }
-
-  // Getter para categoria formatada
-  getCategoryIcon(category: string): string {
-    const icons = {
-      'beach': '🏖️',
-      'mountain': '🏔️',
-      'historic': '🏛️',
-      'cultural': '🎭',
-      'nature': '🌿',
-      'city': '🏙️'
-    };
-    return icons[category as keyof typeof icons] || '📍';
-  }
-
-  // Getter para categoria formatada
-  getCategoryName(category: string): string {
-    const names = {
-      'beach': 'Praia',
-      'mountain': 'Montanha',
-      'historic': 'Histórico',
-      'cultural': 'Cultural',
-      'nature': 'Natureza',
-      'city': 'Cidade'
-    };
-    return names[category as keyof typeof names] || category;
+    this.router.navigateByUrl(isDemo ? '/mapa?demo' : '/mapa');
   }
 }

@@ -1,393 +1,246 @@
 import { CommonModule } from '@angular/common';
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit, HostListener, OnDestroy } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import * as L from 'leaflet';
-import { PlacesService, Place } from '../services/places.service';
-import { LoadingService } from '../services/loading.service';
+import { PlacesService, Place, placeKey } from '../services/places.service';
+import { PlaceSheet } from '../place-sheet/place-sheet';
+import { isDemo } from '../services/demo';
+import { formatDate, daysUntil, countdownLabel, distanceKm } from '../shared/format';
+import { MapStyle, MAP_STYLES, TILES, applyMapStyle, savedMapStyle, pinIcon, drawRoute } from '../shared/map-tiles';
+
+type SheetState = 'peek' | 'full' | 'hidden';
+type Tab = 'visited' | 'planned' | 'timeline';
 
 @Component({
   selector: 'app-map',
   templateUrl: './map.html',
   styleUrls: ['./map.scss'],
-  imports: [CommonModule],
+  imports: [CommonModule, PlaceSheet],
   standalone: true,
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class Map implements OnInit, OnDestroy {
+  private router = inject(Router);
+  private placesService = inject(PlacesService);
+
   map!: L.Map;
-  popup = L.popup();
-  markers: L.Marker[] = [];
-  activeMenuId: string | null = null;
-  showVisited = true;
-  showPlanned = true;
-  editVisited = false;
-  editPlanned = false;
-
-  // Subscription para gerenciar observables
+  private tileLayers: L.TileLayer[] = [];
+  private markerLayer = L.layerGroup();
+  private routeLayer = L.layerGroup();
   private placesSubscription?: Subscription;
-  
-  // Array local para os lugares (será atualizado via subscription)
+  private firstFit = true;
+
+  readonly isDemo = isDemo;
   places: Place[] = [];
+  visited: Place[] = [];
+  planned: Place[] = [];
+  timeline: { year: string; places: Place[] }[] = [];
+  stats = { visited: 0, planned: 0, km: 0, photos: 0 };
+  nextTrip?: Place;
 
-  // Ícones personalizados
-  private redIcon = L.divIcon({
-    html: `<div style="
-      width:22px;height:29px;position:relative;
-    ">
-      <div style="
-        position:absolute;top:0;left:0;
-        width:22px;height:22px;
-        border-radius:50% 50% 50% 0;
-        transform:rotate(-45deg);
-        background:#ef4444;
-        border:2px solid white;
-        box-shadow:0 1px 4px rgba(0,0,0,0.3);
-      "></div>
-    </div>`,
-    className: '',
-    iconSize: [22, 29],
-    iconAnchor: [11, 29]
-  });
+  tab: Tab = 'visited';
+  sheet: SheetState = 'peek';
+  mapStyle: MapStyle = savedMapStyle();
+  selectedId: string | null = null;
 
-  private purpleIcon = L.divIcon({
-    html: `<div style="
-      width:22px;height:29px;position:relative;
-    ">
-      <div style="
-        position:absolute;top:0;left:0;
-        width:22px;height:22px;
-        border-radius:50% 50% 50% 0;
-        transform:rotate(-45deg);
-        background:#8b5cf6;
-        border:2px solid white;
-        box-shadow:0 1px 4px rgba(0,0,0,0.3);
-      "></div>
-    </div>`,
-    className: '',
-    iconSize: [22, 29],
-    iconAnchor: [11, 29]
-  });
+  // arrastar o painel
+  dragOffset = 0;
+  dragging = false;
+  private dragStartY = 0;
 
-  constructor(
-    private router: Router,
-    private placesService: PlacesService,
-    private loadingService: LoadingService
-  ) {}
+  formatDate = formatDate;
+  countdownLabel = countdownLabel;
+  daysUntil = daysUntil;
+  placeKey = placeKey;
+
+  get selectedPlace(): Place | undefined {
+    return this.places.find(p => placeKey(p) === this.selectedId);
+  }
+
+  get mapStyleLabel(): string {
+    return TILES[this.mapStyle].label;
+  }
 
   ngOnInit(): void {
-    // Garantir que a página comece sempre no topo
-    this.scrollToTop();
-    
-    // Inscrever-se para receber atualizações dos lugares
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    this.initializeMap();
     this.placesSubscription = this.placesService.places$.subscribe(places => {
       this.places = places;
-      if (this.map) {
-        this.updateMapMarkers();
-      }
+      this.recompute();
+      this.updateMapMarkers();
     });
-    
-    this.initializeMap();
   }
 
   ngOnDestroy(): void {
-    if (this.placesSubscription) {
-      this.placesSubscription.unsubscribe();
+    this.placesSubscription?.unsubscribe();
+    this.map?.remove();
+  }
+
+  private recompute(): void {
+    const byVisit = (a: Place, b: Place) => (b.visitDate || '').localeCompare(a.visitDate || '');
+    this.visited = this.places.filter(p => p.status === 'visited').sort(byVisit);
+    this.planned = this.places
+      .filter(p => p.status === 'planned')
+      .sort((a, b) => (a.plannedDate || '9999').localeCompare(b.plannedDate || '9999'));
+
+    const groups: Record<string, Place[]> = {};
+    for (const p of this.visited) {
+      const year = (p.visitDate || '').slice(0, 4) || 'Sem data';
+      (groups[year] ||= []).push(p);
     }
+    this.timeline = Object.keys(groups).sort().reverse().map(year => ({ year, places: groups[year] }));
+
+    const chronological = [...this.visited].reverse();
+    let km = 0;
+    for (let i = 1; i < chronological.length; i++) {
+      km += distanceKm(chronological[i - 1].coordinates, chronological[i].coordinates);
+    }
+    this.stats = {
+      visited: this.visited.length,
+      planned: this.planned.length,
+      km: Math.round(km),
+      photos: this.places.reduce((sum, p) => sum + (p.photoCount || 0), 0)
+    };
+    this.nextTrip = this.planned.find(p => p.plannedDate && daysUntil(p.plannedDate) >= 0);
+
+    if (this.tab === 'visited' && !this.visited.length && this.planned.length) this.tab = 'planned';
   }
 
-  // Método para garantir scroll para o topo
-  private scrollToTop(): void {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-  }
-
-  // Getter para lugares visitados
-  get visitedPlaces(): Place[] {
-    return this.places.filter(place => place.status === 'visited');
-  }
-
-  // Getter para lugares planejados
-  get plannedPlaces(): Place[] {
-    return this.places.filter(place => place.status === 'planned');
-  }
+  // ── Mapa ───────────────────────────────────────────
 
   initializeMap(): void {
-    this.map = L.map('map').setView([-14.235, -51.9253], 5);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(this.map);
+    this.map = L.map('map', {
+      zoomControl: false,
+      attributionControl: true,
+      worldCopyJump: true,
+      minZoom: 2
+    }).setView([-14.235, -51.9253], 4);
+    this.map.attributionControl.setPrefix(false);
+    this.applyTiles();
+    this.routeLayer.addTo(this.map);
+    this.markerLayer.addTo(this.map);
+    this.map.on('click', () => {
+      if (this.selectedId) this.closePlace();
+    });
+    setTimeout(() => this.map.invalidateSize(), 100);
+  }
 
-    // Força o recálculo do tamanho do mapa
-    setTimeout(() => {
-      this.map.invalidateSize();
-    }, 100);
+  private applyTiles(): void {
+    this.tileLayers = applyMapStyle(this.map, this.mapStyle, this.tileLayers);
+  }
 
-    this.updateMapMarkers();
+  cycleMapStyle(): void {
+    this.mapStyle = MAP_STYLES[(MAP_STYLES.indexOf(this.mapStyle) + 1) % MAP_STYLES.length];
+    localStorage.setItem('mapStyle', this.mapStyle);
+    this.applyTiles();
   }
 
   updateMapMarkers(): void {
     if (!this.map) return;
+    this.markerLayer.clearLayers();
+    this.routeLayer.clearLayers();
 
-    // Remove marcadores existentes
-    this.markers.forEach(marker => marker.remove());
-    this.markers = [];
-
-    this.places.forEach((place) => {
-      // Seleciona o ícone baseado no status
-      const icon = place.status === 'visited' ? this.redIcon : this.purpleIcon;
-
-      // Emoji para o popup
-      const statusEmoji = place.status === 'visited' ? '✅' : '📋';
-      const statusText = place.status === 'visited' ? 'Visitado' : 'Planejado';
-      const statusColor = place.status === 'visited' ? '#10b981' : '#8b5cf6';
-
-      const marker = L.marker(place.coordinates, { icon })
-        .addTo(this.map)
-        .bindPopup(
-          `<div class="place-popup">
-            <p class="place-popup__title">${place.name}</p>
-            <div class="place-popup__status" style="background:${statusColor}22;">
-              <div style="width:6px;height:6px;border-radius:50%;background:${statusColor};"></div>
-              <span style="font-size:11px;font-weight:600;color:${statusColor};letter-spacing:0.02em;">${statusEmoji} ${statusText.toUpperCase()}</span>
-            </div>
-            <p class="place-popup__description">${place.visitDescription || place.description}</p>
-            <p class="place-popup__date">${place.visitDate ? 'Visitado em ' + this.formatDate(place.visitDate) : 'Planejado para ' + this.formatDate(place.plannedDate!)}</p>
-          </div>`,
-          { minWidth: 220, maxWidth: 220, autoPanPadding: [20, 20] }
-        );
-
-      this.markers.push(marker);
+    // planejados por baixo, visitados por cima, o selecionado acima de todos
+    const ordered = [...this.planned, ...[...this.visited].reverse()];
+    ordered.forEach((place, i) => {
+      const selected = placeKey(place) === this.selectedId;
+      const marker = L.marker(place.coordinates, {
+        icon: pinIcon(place, selected),
+        zIndexOffset: selected ? 5000 : (place.status === 'visited' ? 500 + i : i),
+        keyboard: true,
+        title: place.name
+      });
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        this.openPlace(place);
+      });
+      marker.addTo(this.markerLayer);
     });
 
-    // Traçado apenas para lugares visitados (linha vermelha)
-    const visitedCoordinates = this.visitedPlaces.map(p => p.coordinates);
-    if (visitedCoordinates.length > 1) {
-      L.polyline(visitedCoordinates, {
-        color: '#ef4444',
-        weight: 3,
-        opacity: 0.8,
-        dashArray: '10, 5'
-      }).addTo(this.map);
-    }
+    // a rota da nossa história, em ordem de data
+    drawRoute(this.routeLayer, this.visited);
 
-    // Traçado pontilhado para lugares planejados (linha azul)
-    const plannedCoordinates = this.plannedPlaces.map(p => p.coordinates);
-    if (plannedCoordinates.length > 1) {
-      L.polyline(plannedCoordinates, {
-        color: '#7c3aed',
-        weight: 2,
-        opacity: 0.6,
-        dashArray: '5, 10'
-      }).addTo(this.map);
-    }
-
-    // Ajusta o zoom para mostrar todos os lugares
-    if (this.places.length > 0) {
-      const group = new L.FeatureGroup(this.markers);
-      this.map.fitBounds(group.getBounds().pad(0.1));
+    if (this.firstFit && this.places.length) {
+      this.firstFit = false;
+      this.fitAll(false);
     }
   }
 
-  focusPlaceByObject(place: Place) {
-    const placeIndex = this.places.findIndex(p => (p._id || p.id) === (place._id || place.id));
-    
-    // Scroll para o mapa para garantir que esteja visível
-    const mapElement = document.getElementById('map');
-    if (mapElement) {
-      mapElement.scrollIntoView({ 
-        behavior: 'smooth', 
-        block: 'center' 
-      });
-    }
-    
-    // Centralizar o mapa no lugar com um zoom apropriado
-    this.map.setView(place.coordinates, 14, { animate: true });
-
-    // Pequeno delay para garantir que o zoom termine antes de abrir o popup
-    setTimeout(() => {
-      if (placeIndex !== -1) {
-        this.markers[placeIndex].openPopup();
-      }
-    }, 500);
+  fitAll(animate = true): void {
+    if (!this.places.length) return;
+    const bounds = L.latLngBounds(this.places.map(p => p.coordinates));
+    this.map.fitBounds(bounds, {
+      animate,
+      paddingTopLeft: this.isDesktop ? [440, 90] : [40, 120],
+      paddingBottomRight: this.isDesktop ? [60, 60] : [40, this.sheet === 'hidden' ? 90 : 300],
+      maxZoom: 9
+    });
   }
 
-  focusPlannedPlaceByObject(place: Place) {
-    this.focusPlaceByObject(place);
+  get isDesktop(): boolean {
+    return window.innerWidth >= 900;
   }
 
-  markAsVisited(place: Place, event: Event) {
-    event.stopPropagation();
+  // ── Lugar selecionado ──────────────────────────────
 
-    const visitDescription = prompt(
-      `Como foi sua visita a ${place.name}?\n\nConte os detalhes, experiências e impressões:`,
-      place.description
-    );
-
-    if (visitDescription !== null && visitDescription.trim() !== '') {
-      const placeId = place._id || place.id!;
-      
-      // Loading já será mostrado pelo interceptor HTTP
-      this.placesService.markAsVisited(placeId, visitDescription).subscribe({
-        next: () => {
-          // Mostrar feedback visual de sucesso
-          alert(`${place.name} foi marcado como visitado! 🎉`);
-        },
-        error: (error) => {
-          console.error('Erro ao marcar como visitado:', error);
-          alert('Erro ao salvar. Tente novamente.');
-        }
-      });
-    }
+  openPlace(place: Place): void {
+    this.selectedId = placeKey(place);
+    this.updateMapMarkers();
+    const zoom = Math.max(this.map.getZoom(), 11);
+    // desloca o alvo para o pin ficar visível ao lado/acima do painel do lugar
+    const offset = this.isDesktop ? L.point(-230, 0) : L.point(0, window.innerHeight * 0.29);
+    const target = this.map.project(place.coordinates, zoom).add(offset);
+    this.map.flyTo(this.map.unproject(target, zoom), zoom, { duration: 0.9 });
   }
 
-  markAsPlanned(place: Place, event: Event) {
-    event.stopPropagation();
-
-    const confirmChange = confirm(`Deseja mover "${place.name}" de volta para lugares planejados?`);
-
-    if (confirmChange) {
-      const placeId = place._id || place.id!;
-      
-      this.placesService.markAsPlanned(placeId).subscribe({
-        next: () => {
-          // Sucesso - o observable já atualizará a lista
-          alert(`${place.name} foi movido para lugares planejados!`);
-        },
-        error: (error) => {
-          console.error('Erro ao marcar como planejado:', error);
-          alert('Erro ao salvar. Tente novamente.');
-        }
-      });
-    }
+  closePlace(): void {
+    this.selectedId = null;
+    this.updateMapMarkers();
   }
 
-  editVisitDescription(place: Place, event: Event) {
-    event.stopPropagation();
+  // ── Painel inferior ────────────────────────────────
 
-    const newDescription = prompt(
-      `Editar descrição da visita a ${place.name}:`,
-      place.visitDescription || place.description
-    );
-
-    if (newDescription !== null && newDescription.trim() !== '') {
-      const placeId = place._id || place.id!;
-      
-      this.placesService.updateDescription(placeId, newDescription, true).subscribe({
-        next: () => {
-          // Sucesso - o observable já atualizará a lista
-        },
-        error: (error) => {
-          console.error('Erro ao editar descrição:', error);
-          alert('Erro ao salvar. Tente novamente.');
-        }
-      });
-    }
+  setTab(tab: Tab): void {
+    this.tab = tab;
+    if (this.sheet === 'hidden') this.sheet = 'peek';
   }
 
-  editPlannedDescription(place: Place, event: Event) {
-    event.stopPropagation();
-
-    const newDescription = prompt(
-      `Editar descrição do plano para ${place.name}:`,
-      place.description
-    );
-
-    if (newDescription !== null && newDescription.trim() !== '') {
-      const placeId = place._id || place.id!;
-      
-      this.placesService.updateDescription(placeId, newDescription, false).subscribe({
-        next: () => {
-          // Sucesso - o observable já atualizará a lista
-        },
-        error: (error) => {
-          console.error('Erro ao editar descrição:', error);
-          alert('Erro ao salvar. Tente novamente.');
-        }
-      });
-    }
+  toggleMapOnly(): void {
+    this.sheet = this.sheet === 'hidden' ? 'peek' : 'hidden';
   }
 
-  deletePlace(place: Place, event: Event) {
-    event.stopPropagation();
-
-    const confirmDelete = confirm(`Tem certeza que deseja remover "${place.name}" da sua lista?`);
-
-    if (confirmDelete) {
-      const placeId = place._id || place.id!;
-      
-      this.placesService.deletePlace(placeId).subscribe({
-        next: () => {
-          // Sucesso - o observable já atualizará a lista
-          alert(`${place.name} foi removido da sua lista.`);
-        },
-        error: (error) => {
-          console.error('Erro ao deletar lugar:', error);
-          alert('Erro ao deletar. Tente novamente.');
-        }
-      });
-    }
+  toggleSheet(): void {
+    this.sheet = this.sheet === 'full' ? 'peek' : 'full';
   }
 
-  getStats() {
-    return this.placesService.getStats();
+  onHandleDown(ev: PointerEvent): void {
+    if (this.isDesktop) return;
+    this.dragging = true;
+    this.dragStartY = ev.clientY;
+    this.dragOffset = 0;
+    (ev.currentTarget as HTMLElement).setPointerCapture?.(ev.pointerId);
   }
 
-  formatDate(dateString: string): string {
-    if (!dateString) return '';
-    
-    // Parse manual para evitar problemas de timezone
-    const parts = dateString.split('-');
-    if (parts.length === 3) {
-      const year = parseInt(parts[0]);
-      const month = parseInt(parts[1]) - 1; // Mês é zero-indexado
-      const day = parseInt(parts[2]);
-      
-      // Criar data local sem conversão de timezone
-      const date = new Date(year, month, day);
-      return date.toLocaleDateString('pt-BR');
-    }
-    
-    return dateString; // Fallback
+  onHandleMove(ev: PointerEvent): void {
+    if (!this.dragging) return;
+    this.dragOffset = ev.clientY - this.dragStartY;
   }
 
-  navigateToAddPlace() {
+  onHandleUp(): void {
+    if (!this.dragging) return;
+    this.dragging = false;
+    const d = this.dragOffset;
+    this.dragOffset = 0;
+    if (Math.abs(d) < 6) { this.toggleSheet(); return; }
+    if (d < -50) this.sheet = 'full';
+    else if (d > 50) this.sheet = this.sheet === 'full' ? 'peek' : 'hidden';
+  }
+
+  navigateToAddPlace(): void {
     this.router.navigate(['/add-place']);
   }
 
-  // Métodos para o menu dropdown mobile
-  togglePlaceMenu(placeId: string | undefined, event: Event) {
-    event.stopPropagation();
-    
-    if (!placeId) return;
-    
-    // Sempre fecha outros menus primeiro, depois abre o clicado (se não estava aberto)
-    const wasOpen = this.activeMenuId === placeId;
-    this.activeMenuId = null;
-    if (!wasOpen) {
-      this.activeMenuId = placeId;
-    }
-  }
-
-  closeMenu() {
-    this.activeMenuId = null;
-  }
-
-  trackByPlace(index: number, place: Place): string {
-    return place._id || place.id || index.toString();
-  }
-
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: Event) {
-    // Fechar menu quando clicar fora dos dropdowns
-    const target = event.target as HTMLElement;
-    
-    // Não fechar se clicar no botão de menu ou dentro do dropdown
-    if (!target.closest('button[title="Opções"]') && 
-        !target.closest('.absolute.top-12')) {
-      this.activeMenuId = null;
-    }
+  goHome(): void {
+    this.router.navigate(['/']);
   }
 }

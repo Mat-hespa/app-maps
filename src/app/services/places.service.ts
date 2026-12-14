@@ -28,19 +28,32 @@ export interface Place {
   plannedDate?: string;
   visitDate?: string;
   visitDescription?: string;
+  /** Miniatura (data URL) da foto de capa: usada no pin e nos cards. */
+  coverThumb?: string;
+  coverPhotoId?: string;
+  photoCount?: number;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export function placeKey(place: Place): string {
+  return place._id || place.id || '';
+}
+
+export function todayIso(): string {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 }
 
 @Injectable({
   providedIn: 'root'
 })
 export class PlacesService {
-  private readonly COLLECTION = 'places';
-  private placesSubject = new BehaviorSubject<Place[]>([]);
+  protected readonly COLLECTION = 'places';
+  protected placesSubject = new BehaviorSubject<Place[]>([]);
   public places$ = this.placesSubject.asObservable();
 
-  constructor(private loadingService: LoadingService) {
+  constructor(protected loadingService: LoadingService) {
     this.loadPlaces();
   }
 
@@ -51,6 +64,10 @@ export class PlacesService {
       _id: docSnap.id,
       coordinates: data.coordinates as [number, number]
     };
+  }
+
+  get snapshot(): Place[] {
+    return this.placesSubject.value;
   }
 
   getPlaces(): Observable<Place[]> {
@@ -89,43 +106,50 @@ export class PlacesService {
   createPlace(place: Omit<Place, '_id' | 'createdAt' | 'updatedAt'>): Observable<Place> {
     this.loadingService.show('Salvando lugar...', 'save');
     const now = new Date().toISOString();
+    const clean = Object.fromEntries(Object.entries(place).filter(([, v]) => v !== undefined && v !== ''));
     const newPlace = {
-      ...place,
+      ...clean,
       id: place.id || 'place-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9),
       createdAt: now,
       updatedAt: now
-    };
+    } as Place;
 
     return from(addDoc(collection(db, this.COLLECTION), newPlace)).pipe(
       map(docRef => {
         const created: Place = { ...newPlace, _id: docRef.id };
-        const current = this.placesSubject.value;
-        this.placesSubject.next([created, ...current]);
+        this.placesSubject.next([created, ...this.placesSubject.value]);
         return created;
       }),
       finalize(() => this.loadingService.hide())
     );
   }
 
-  updatePlace(id: string, updates: Record<string, unknown>): Observable<Place> {
-    this.loadingService.show('Atualizando...', 'update');
+  updatePlace(id: string, updates: Record<string, unknown>, silent = false): Observable<Place> {
+    if (!silent) this.loadingService.show('Atualizando...', 'update');
     const updatedData = { ...updates, updatedAt: new Date().toISOString() };
     const docRef = doc(db, this.COLLECTION, id);
 
     return from(updateDoc(docRef, updatedData)).pipe(
-      map(() => {
-        const current = this.placesSubject.value;
-        const index = current.findIndex(p => p._id === id || p.id === id);
-        if (index !== -1) {
-          const updated = { ...current[index], ...updatedData };
-          current[index] = updated;
-          this.placesSubject.next([...current]);
-          return updated;
-        }
-        throw new Error('Lugar não encontrado localmente');
-      }),
-      finalize(() => this.loadingService.hide())
+      map(() => this.applyLocal(id, updatedData)),
+      finalize(() => { if (!silent) this.loadingService.hide(); })
     );
+  }
+
+  /** Aplica a mudança na lista local (campos deleteField() são removidos). */
+  protected applyLocal(id: string, updates: Record<string, unknown>): Place {
+    const current = [...this.placesSubject.value];
+    const index = current.findIndex(p => p._id === id || p.id === id);
+    if (index === -1) throw new Error('Lugar não encontrado localmente');
+    const updated: any = { ...current[index] };
+    for (const [key, value] of Object.entries(updates)) {
+      const isDelete = value !== null && typeof value === 'object' && !Array.isArray(value)
+        && (value as any).constructor?.name !== 'Object';
+      if (value === undefined || isDelete) delete updated[key];
+      else updated[key] = value;
+    }
+    current[index] = updated;
+    this.placesSubject.next(current);
+    return updated;
   }
 
   deletePlace(id: string): Observable<void> {
@@ -140,9 +164,7 @@ export class PlacesService {
     );
   }
 
-  markAsVisited(id: string, visitDescription: string): Observable<Place> {
-    const today = new Date();
-    const visitDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  markAsVisited(id: string, visitDescription: string, visitDate: string = todayIso()): Observable<Place> {
     return this.updatePlace(id, {
       status: 'visited',
       visitDate,
@@ -151,9 +173,7 @@ export class PlacesService {
     });
   }
 
-  markAsPlanned(id: string): Observable<Place> {
-    const today = new Date();
-    const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  markAsPlanned(id: string, plannedDate: string = todayIso()): Observable<Place> {
     return this.updatePlace(id, {
       status: 'planned',
       plannedDate,
