@@ -88,6 +88,26 @@
   &::after { border-top-color: #ede9fe; }
 }
 
+/* versão menor, usada no mapa de fundo da tela inicial */
+.trip-pin--small {
+  border-width: 2px;
+  &::after { bottom: -7px; margin-left: -5px; border-width: 5px; border-top-width: 6px; }
+  &.trip-pin--photo { width: 34px; height: 34px; }
+  &.trip-pin--visited, &.trip-pin--planned { width: 24px; height: 24px; }
+  svg { width: 12px; height: 12px; }
+}
+
+/* lugares existentes, apagados, na tela de adicionar */
+.trip-pin--ghost { opacity: 0.45; filter: saturate(0.6); animation: none; }
+
+/* pin do lugar novo: pula ao aparecer */
+.trip-pin--new { animation: pinBounce 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.5) both; }
+
+@keyframes pinBounce {
+  from { transform: translateY(-40px) scale(0.6); opacity: 0; }
+  60% { transform: translateY(0) scale(1.4); opacity: 1; }
+}
+
 @keyframes pinDrop {
   from { transform: translateY(-14px) scale(0.6); opacity: 0; }
 }
