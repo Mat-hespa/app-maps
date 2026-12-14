@@ -1,6 +1,7 @@
 :host {
   position: fixed;
   inset: 0;
+  bottom: calc(0px - var(--app-gap, 0px));
   z-index: 60;
   pointer-events: none;
 }
@@ -459,6 +460,7 @@ svg {
   pointer-events: auto;
   position: fixed;
   inset: 0;
+  bottom: calc(0px - var(--app-gap, 0px));
   z-index: 100;
   background: #000;
   animation: fade 0.2s ease both;

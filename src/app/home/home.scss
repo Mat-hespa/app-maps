@@ -14,6 +14,7 @@ svg {
 .home {
   position: fixed;
   inset: 0;
+  bottom: calc(0px - var(--app-gap, 0px));
   overflow: hidden auto;
   background: var(--bg-base);
   color: #fff;
@@ -23,6 +24,7 @@ svg {
 .bg-map-wrap {
   position: fixed;
   inset: -4%;
+  bottom: calc(-4% - var(--app-gap, 0px));
   animation: drift 28s ease-in-out infinite alternate;
   pointer-events: none;
 }
@@ -41,6 +43,7 @@ svg {
 .bg-shade {
   position: fixed;
   inset: 0;
+  bottom: calc(0px - var(--app-gap, 0px));
   pointer-events: none;
   background:
     radial-gradient(ellipse at 50% 0%, rgba(255, 107, 107, 0.16), transparent 55%),
@@ -89,7 +92,7 @@ svg {
   text-align: center;
   width: 100%;
   max-width: 420px;
-  min-height: calc(100dvh - 70px - env(safe-area-inset-top));
+  min-height: calc(100dvh + var(--app-gap, 0px) - 70px - env(safe-area-inset-top));
   margin: 0 auto;
   padding: 0 20px calc(28px + env(safe-area-inset-bottom));
   justify-content: flex-end;
