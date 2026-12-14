@@ -20,6 +20,32 @@ textarea:focus {
   outline: none !important;
 }
 
+/* "Vamos ir" / "Já fomos" */
+.status-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+
+  button {
+    padding: 11px 8px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.5);
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+
+    &.on {
+      color: #fff;
+      background: rgba(255,255,255,0.11);
+    }
+  }
+}
+
 /* Disabled save button */
 button[type="submit"]:disabled {
   opacity: 0.4 !important;

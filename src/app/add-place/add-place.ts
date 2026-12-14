@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import * as L from 'leaflet';
 import { PlaceData, PLACES_DATABASE, normalizeText } from '../shared/places';
-import { PlacesService, Place } from '../services/places.service';
+import { PlacesService, Place, todayIso } from '../services/places.service';
 import { LoadingService } from '../services/loading.service';
 
 @Component({
@@ -271,17 +271,38 @@ export class AddPlace implements OnInit {
     this.newPlace.plannedDate = `${year}-${month}-${day}`;
   }
 
+  // "Vamos ir" ou "Já fomos"
+  setStatus(status: 'planned' | 'visited'): void {
+    if (this.newPlace.status === status) return;
+    this.newPlace.status = status;
+    if (status === 'visited') {
+      this.newPlace.plannedDate = todayIso();
+    } else {
+      this.setDefaultDate();
+    }
+  }
+
   // Submeter formulário
   onSubmit(): void {
     if (this.newPlace.name.trim() && this.newPlace.description.trim()) {
-      // Remover o ID local já que o MongoDB irá gerar seu próprio _id
-      const placeToCreate = {
-        name: this.newPlace.name,
-        description: this.newPlace.description,
-        coordinates: this.newPlace.coordinates,
-        status: this.newPlace.status as 'planned' | 'visited',
-        plannedDate: this.newPlace.plannedDate
-      };
+      // O campo de data do formulário serve para os dois casos
+      const visited = this.newPlace.status === 'visited';
+      const placeToCreate: Omit<Place, '_id' | 'createdAt' | 'updatedAt'> = visited
+        ? {
+            name: this.newPlace.name,
+            description: this.newPlace.description,
+            visitDescription: this.newPlace.description,
+            coordinates: this.newPlace.coordinates,
+            status: 'visited',
+            visitDate: this.newPlace.plannedDate
+          }
+        : {
+            name: this.newPlace.name,
+            description: this.newPlace.description,
+            coordinates: this.newPlace.coordinates,
+            status: 'planned',
+            plannedDate: this.newPlace.plannedDate
+          };
 
       this.placesService.createPlace(placeToCreate).subscribe({
         next: (response) => {

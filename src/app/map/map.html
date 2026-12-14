@@ -1,243 +1,196 @@
-﻿<div class="min-h-screen text-white" style="background: #08080f; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);">
+﻿<div class="screen" [class.map-only]="sheet === 'hidden'" [class.has-selection]="!!selectedId">
 
-  <!-- â”€â”€ Header â”€â”€ -->
-  <div class="map-header sticky top-0 z-30 px-4 pt-4 pb-3.5">
-    <div class="flex items-center justify-between max-w-2xl mx-auto">
+  <!-- Mapa em tela cheia -->
+  <div id="map" class="map"></div>
+  <div class="map-vignette"></div>
 
-      <!-- Title -->
-      <div>
-        <h1 class="text-[1.25rem] font-bold text-white" style="letter-spacing: -0.025em;">Nossos Lugares</h1>
-        <p class="text-[0.75rem] mt-0.5" style="color: rgba(255,255,255,0.36); letter-spacing: -0.01em;">Explore nossa jornada</p>
-      </div>
-
-      <!-- Stats -->
-      <div class="flex items-center gap-2">
-        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full"
-             style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2);">
-          <div class="w-1.5 h-1.5 rounded-full" style="background: #ef4444;"></div>
-          <span class="text-[0.75rem] font-semibold text-white">{{ getStats().visited }}</span>
-          <span class="text-[0.7rem]" style="color: rgba(255,255,255,0.38);">visit.</span>
-        </div>
-        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full"
-             style="background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.2);">
-          <div class="w-1.5 h-1.5 rounded-full" style="background: #a78bfa;"></div>
-          <span class="text-[0.75rem] font-semibold text-white">{{ getStats().planned }}</span>
-          <span class="text-[0.7rem]" style="color: rgba(255,255,255,0.38);">plan.</span>
-        </div>
-      </div>
-
+  <!-- Barra superior flutuante -->
+  <header class="topbar">
+    <button class="icon-btn glass" (click)="goHome()" aria-label="Voltar ao início">
+      <svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" /></svg>
+    </button>
+    <div class="topbar__title glass">
+      <span class="topbar__name">Nossos Lugares</span>
+      @if (nextTrip) {
+        <span class="topbar__sub">
+          <span class="pulse"></span>
+          {{ nextTrip.name }} · {{ countdownLabel(nextTrip.plannedDate) }}
+        </span>
+      } @else {
+        <span class="topbar__sub">{{ stats.visited }} destinos juntos</span>
+      }
     </div>
+    @if (isDemo) { <span class="demo-badge">DEMO</span> }
+  </header>
+
+  <!-- Controles do mapa -->
+  <div class="map-controls">
+    <button class="icon-btn glass" (click)="toggleMapOnly()"
+            [attr.aria-label]="sheet === 'hidden' ? 'Mostrar lista' : 'Ver mapa inteiro'"
+            [title]="sheet === 'hidden' ? 'Mostrar lista' : 'Ver mapa inteiro'">
+      @if (sheet === 'hidden') {
+        <svg viewBox="0 0 24 24"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" /></svg>
+      } @else {
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+      }
+    </button>
+    <button class="icon-btn glass" (click)="fitAll()" aria-label="Ver todos os lugares" title="Ver todos os lugares">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="7.5" /></svg>
+    </button>
+    <button class="icon-btn glass style-btn" (click)="cycleMapStyle()" [title]="'Estilo: ' + mapStyleLabel" aria-label="Trocar estilo do mapa">
+      <svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z" /><path d="M3 13l9 5 9-5" /></svg>
+      <span>{{ mapStyleLabel }}</span>
+    </button>
   </div>
 
-  <div class="max-w-2xl mx-auto px-4 pb-28">
+  <!-- Painel de lugares (bottom sheet no celular, painel lateral no computador) -->
+  <section class="sheet" [attr.data-state]="sheet" [class.dragging]="dragging"
+           [style.--drag]="dragOffset + 'px'" aria-label="Lugares">
 
-    <!-- â”€â”€ Mapa â”€â”€ -->
-    <section class="map-panel mt-4 rounded-[20px] overflow-hidden relative" aria-label="Mapa dos lugares">
-      <div id="map" class="map-canvas"></div>
-    </section>
+    <div class="sheet__grab"
+         (pointerdown)="onHandleDown($event)"
+         (pointermove)="onHandleMove($event)"
+         (pointerup)="onHandleUp()"
+         (pointercancel)="onHandleUp()">
+      <div class="handle"></div>
 
-    <!-- ── Lugares Visitados ── -->
-    <div *ngIf="visitedPlaces.length > 0" class="mt-7">
-
-      <!-- Collapsible header -->
-      <div class="flex items-center justify-between w-full px-1 mb-3">
-        <button (click)="showVisited = !showVisited" class="section-toggle flex items-center gap-2" [attr.aria-expanded]="showVisited">
-          <div class="flex items-center gap-1.5">
-            <div class="w-[5px] h-[5px] rounded-full" style="background: #ef4444;"></div>
-            <span class="text-[0.6875rem] font-semibold tracking-[0.1em] uppercase"
-                  style="color: rgba(255,255,255,0.4);">Visitados</span>
-          </div>
-          <span class="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-full"
-                style="background: rgba(239,68,68,0.12); color: rgba(239,68,68,0.9);">
-            {{ visitedPlaces.length }}
-          </span>
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-               [style.transform]="showVisited ? 'rotate(0deg)' : 'rotate(-90deg)'"
-               style="color: rgba(255,255,255,0.25); transition: transform 0.22s ease;">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-          </svg>
-        </button>
-        <button (click)="editVisited = !editVisited; editPlanned = false" [attr.aria-pressed]="editVisited"
-                class="text-[0.6875rem] font-semibold px-2.5 py-1 rounded-full"
-                [style.background]="editVisited ? 'rgba(255,255,255,0.1)' : 'rgba(139,92,246,0.1)'"
-                [style.color]="editVisited ? 'rgba(255,255,255,0.85)' : '#a78bfa'">
-          {{ editVisited ? 'Pronto' : 'Editar' }}
-        </button>
-      </div>
-
-      <div *ngIf="showVisited" class="place-scroller" aria-label="Carrossel de lugares visitados">
-        <div
-          *ngFor="let place of visitedPlaces; trackBy: trackByPlace"
-          class="place-card relative rounded-[14px] flex flex-col items-center pt-3 pb-2.5 px-2"
-          style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);"
-        >
-          <!-- Delete badge (edit mode) -->
-          <button
-            *ngIf="editVisited"
-            (click)="deletePlace(place, $event)"
-            class="absolute top-1.5 left-1.5 w-[20px] h-[20px] flex items-center justify-center rounded-full z-10"
-            style="background: #ef4444; border: 2px solid #08080f;"
-          >
-            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color:white;">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
-          </button>
-
-          <!-- Conteúdo -->
-          <div class="w-full flex flex-col items-center"
-            (click)="editVisited ? null : focusPlaceByObject(place)"
-            [attr.role]="editVisited ? null : 'button'"
-            [attr.tabindex]="editVisited ? null : 0"
-            (keydown.enter)="editVisited ? null : focusPlaceByObject(place)">
-            <div class="w-10 h-10 rounded-[12px] flex items-center justify-center mb-2"
-                 style="background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.18);">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #f87171;">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-              </svg>
-            </div>
-            <span class="w-full text-center font-semibold text-white"
-                  style="font-size: 0.7rem; letter-spacing: -0.01em; line-height: 1.3;
-                         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-              {{ place.name }}
-            </span>
-            <span class="mt-1" style="font-size: 0.58rem; color: rgba(255,255,255,0.28);">
-              {{ formatDate(place.visitDate!) }}
-            </span>
-          </div>
+      <!-- Resumo -->
+      <div class="stats">
+        <div class="stat">
+          <strong>{{ stats.visited }}</strong><span>lugares</span>
+        </div>
+        <div class="stat">
+          <strong>{{ stats.km.toLocaleString('pt-BR') }}</strong><span>km de história</span>
+        </div>
+        <div class="stat">
+          <strong>{{ stats.photos }}</strong><span>fotos</span>
+        </div>
+        <div class="stat">
+          <strong>{{ stats.planned }}</strong><span>sonhos</span>
         </div>
       </div>
     </div>
 
-    <!-- â”€â”€ Lugares Planejados â”€â”€ -->
-    <div *ngIf="plannedPlaces.length > 0" class="mt-7">
-
-      <!-- Collapsible header -->
-      <div class="flex items-center justify-between w-full px-1 mb-3">
-        <button (click)="showPlanned = !showPlanned" class="section-toggle flex items-center gap-2" [attr.aria-expanded]="showPlanned">
-          <div class="flex items-center gap-1.5">
-            <div class="w-[5px] h-[5px] rounded-full" style="background: #a78bfa;"></div>
-            <span class="text-[0.6875rem] font-semibold tracking-[0.1em] uppercase"
-                  style="color: rgba(255,255,255,0.4);">Planejados</span>
-          </div>
-          <span class="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-full"
-                style="background: rgba(139,92,246,0.12); color: rgba(167,139,250,0.9);">
-            {{ plannedPlaces.length }}
-          </span>
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-               [style.transform]="showPlanned ? 'rotate(0deg)' : 'rotate(-90deg)'"
-               style="color: rgba(255,255,255,0.25); transition: transform 0.22s ease;">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-          </svg>
-        </button>
-        <button (click)="editPlanned = !editPlanned; editVisited = false" [attr.aria-pressed]="editPlanned"
-                class="text-[0.6875rem] font-semibold px-2.5 py-1 rounded-full"
-                [style.background]="editPlanned ? 'rgba(255,255,255,0.1)' : 'rgba(139,92,246,0.1)'"
-                [style.color]="editPlanned ? 'rgba(255,255,255,0.85)' : '#a78bfa'">
-          {{ editPlanned ? 'Pronto' : 'Editar' }}
-        </button>
-      </div>
-
-      <div *ngIf="showPlanned" class="place-scroller" aria-label="Carrossel de lugares planejados">
-        <div
-          *ngFor="let place of plannedPlaces; trackBy: trackByPlace"
-          class="place-card relative rounded-[14px] flex flex-col items-center pt-3 pb-2.5 px-2"
-          style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);"
-        >
-          <!-- Delete badge (edit mode) -->
-          <button
-            *ngIf="editPlanned"
-            (click)="deletePlace(place, $event)"
-            class="absolute top-1.5 left-1.5 w-[20px] h-[20px] flex items-center justify-center rounded-full z-10"
-            style="background: #ef4444; border: 2px solid #08080f;"
-          >
-            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color:white;">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
-          </button>
-          <!-- Mark visited badge (edit mode) -->
-          <button
-            *ngIf="editPlanned"
-            (click)="markAsVisited(place, $event)"
-            class="absolute top-1.5 right-1.5 w-[20px] h-[20px] flex items-center justify-center rounded-full z-10"
-            style="background: #22c55e; border: 2px solid #08080f;"
-          >
-            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color:white;">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
-            </svg>
-          </button>
-
-          <!-- Conteúdo -->
-          <div class="w-full flex flex-col items-center"
-            (click)="editPlanned ? null : focusPlannedPlaceByObject(place)"
-            [attr.role]="editPlanned ? null : 'button'"
-            [attr.tabindex]="editPlanned ? null : 0"
-            (keydown.enter)="editPlanned ? null : focusPlannedPlaceByObject(place)">
-            <div class="w-10 h-10 rounded-[12px] flex items-center justify-center mb-2"
-                 style="background: rgba(139,92,246,0.14); border: 1px solid rgba(167,139,250,0.18);">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #c4b5fd;">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
-              </svg>
-            </div>
-            <span class="w-full text-center font-semibold text-white"
-                  style="font-size: 0.7rem; letter-spacing: -0.01em; line-height: 1.3;
-                         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-              {{ place.name }}
-            </span>
-            <span class="mt-1" style="font-size: 0.58rem; color: rgba(255,255,255,0.28);">
-              {{ formatDate(place.plannedDate!) }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-    <!-- â”€â”€ Empty state â”€â”€ -->
-    <div *ngIf="visitedPlaces.length === 0 && plannedPlaces.length === 0"
-         class="flex flex-col items-center justify-center py-20 text-center animate-fade-up">
-      <div class="relative mb-5">
-        <div class="relative w-16 h-16 rounded-[20px] flex items-center justify-center"
-             style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);">
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-               style="color: rgba(255,255,255,0.25);">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-              d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-          </svg>
-        </div>
-      </div>
-      <h3 class="text-[1.0625rem] font-semibold text-white mb-2" style="letter-spacing: -0.02em;">Nenhum lugar ainda</h3>
-      <p class="text-sm mb-7" style="color: rgba(255,255,255,0.38); letter-spacing: -0.01em;">
-        Comece planejando sua prÃ³xima aventura!
-      </p>
-      <button (click)="navigateToAddPlace()"
-              class="press-effect px-6 py-3 rounded-2xl text-white font-semibold text-sm"
-              style="background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
-                     box-shadow: 0 4px 20px rgba(192,57,43,0.45), inset 0 1px 0 rgba(255,255,255,0.15);
-                     letter-spacing: -0.01em;">
-        Adicionar lugar
-      </button>
+    <!-- Abas -->
+    <div class="tabs" role="tablist">
+      <button role="tab" [class.on]="tab === 'visited'" (click)="setTab('visited')">Visitados</button>
+      <button role="tab" [class.on]="tab === 'planned'" (click)="setTab('planned')">Próximos</button>
+      <button role="tab" [class.on]="tab === 'timeline'" (click)="setTab('timeline')">Linha do tempo</button>
+      <span class="tabs__ink" [attr.data-tab]="tab"></span>
     </div>
 
-  </div>
+    <div class="sheet__body">
 
-  <!-- â”€â”€ FAB â”€â”€ -->
-  <button
-    (click)="navigateToAddPlace()"
-    class="fixed right-5 flex items-center gap-2 press-effect z-40"
-    style="bottom: calc(1.375rem + env(safe-area-inset-bottom));
-           padding: 13px 20px;
-           border-radius: 20px;
-           background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
-           box-shadow: 0 8px 32px rgba(192,57,43,0.55), 0 2px 8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.18);
-           color: white; font-weight: 600; font-size: 0.875rem; letter-spacing: -0.01em; border: none; cursor: pointer;"
-  >
-    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-    </svg>
-    Novo lugar
-  </button>
+      <!-- Visitados: cards com foto de capa -->
+      @if (tab === 'visited') {
+        @if (visited.length) {
+          <div class="cards">
+            @for (place of visited; track placeKey(place)) {
+              <button class="card" (click)="openPlace(place)" [class.on]="placeKey(place) === selectedId">
+                <div class="card__img">
+                  @if (place.coverThumb) {
+                    <img [src]="place.coverThumb" alt="" loading="lazy" />
+                  } @else {
+                    <div class="card__ph">
+                      <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.3-9C1.2 8.9 3 5 6.7 5c2 0 3.4 1.1 4.3 2.4h2C13.9 6.1 15.3 5 17.3 5 21 5 22.8 8.9 21.3 12 19 16.4 12 21 12 21z" /></svg>
+                    </div>
+                  }
+                  @if (place.photoCount) {
+                    <span class="card__count">
+                      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3" /><circle cx="12" cy="13" r="3.5" /><path d="M8 6l1.5-2h5L16 6" /></svg>
+                      {{ place.photoCount }}
+                    </span>
+                  }
+                </div>
+                <div class="card__text">
+                  <span class="card__name">{{ place.name }}</span>
+                  <span class="card__date">{{ formatDate(place.visitDate) }}</span>
+                </div>
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="empty">
+            <p>Nenhuma viagem marcada como visitada ainda.</p>
+          </div>
+        }
+      }
 
+      <!-- Planejados -->
+      @if (tab === 'planned') {
+        @if (planned.length) {
+          <div class="rows">
+            @for (place of planned; track placeKey(place)) {
+              <button class="row" (click)="openPlace(place)" [class.on]="placeKey(place) === selectedId">
+                <div class="row__icon">
+                  <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" /></svg>
+                </div>
+                <div class="row__text">
+                  <span class="row__name">{{ place.name }}</span>
+                  <span class="row__desc">{{ place.description }}</span>
+                </div>
+                <div class="row__when" [class.past]="daysUntil(place.plannedDate) < 0">
+                  <strong>{{ countdownLabel(place.plannedDate) }}</strong>
+                  <span>{{ formatDate(place.plannedDate) }}</span>
+                </div>
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="empty"><p>Nenhum destino planejado. Bora sonhar com o próximo?</p></div>
+        }
+      }
+
+      <!-- Linha do tempo -->
+      @if (tab === 'timeline') {
+        @if (timeline.length) {
+          <div class="timeline">
+            @for (group of timeline; track group.year) {
+              <div class="tl-year">{{ group.year }}</div>
+              @for (place of group.places; track placeKey(place)) {
+                <button class="tl-item" (click)="openPlace(place)">
+                  <span class="tl-dot"></span>
+                  @if (place.coverThumb) {
+                    <img class="tl-thumb" [src]="place.coverThumb" alt="" loading="lazy" />
+                  } @else {
+                    <span class="tl-thumb tl-thumb--empty"></span>
+                  }
+                  <span class="tl-text">
+                    <span class="tl-name">{{ place.name }}</span>
+                    <span class="tl-date">{{ formatDate(place.visitDate, true) }}</span>
+                    @if (place.visitDescription) {
+                      <span class="tl-desc">{{ place.visitDescription }}</span>
+                    }
+                  </span>
+                </button>
+              }
+            }
+          </div>
+        } @else {
+          <div class="empty"><p>A linha do tempo aparece quando vocês marcarem viagens como visitadas.</p></div>
+        }
+      }
+    </div>
+  </section>
+
+  <!-- Mostrar a lista de novo (modo mapa inteiro) -->
+  @if (sheet === 'hidden' && !selectedId) {
+    <button class="show-list glass" (click)="toggleMapOnly()">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+      Ver lugares
+    </button>
+  }
+
+  <!-- Novo lugar -->
+  @if (!selectedId) {
+    <button class="fab" (click)="navigateToAddPlace()" aria-label="Novo lugar">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+      <span>Novo lugar</span>
+    </button>
+  }
+
+  <!-- Detalhe do lugar com álbum -->
+  @if (selectedPlace; as place) {
+    <app-place-sheet [place]="place" (closed)="closePlace()" (deleted)="selectedId = null"></app-place-sheet>
+  }
 </div>
-

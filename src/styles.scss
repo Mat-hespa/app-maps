@@ -19,6 +19,118 @@
   --shadow-md: 0 8px 24px rgba(0,0,0,0.5), 0 2px 6px rgba(0,0,0,0.3);
   --shadow-lg: 0 20px 60px rgba(0,0,0,0.65), 0 8px 20px rgba(0,0,0,0.4);
   --shadow-red: 0 8px 32px rgba(192,57,43,0.45);
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+}
+
+/* ── Pins do mapa ── */
+.trip-pin-wrap {
+  background: none !important;
+  border: none !important;
+}
+
+.trip-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  transform-origin: 50% 100%;
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  animation: pinDrop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  cursor: pointer;
+
+  /* ponta do pin */
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -9px;
+    margin-left: -6px;
+    border: 6px solid transparent;
+    border-top: 7px solid #fff;
+    border-bottom: 0;
+  }
+
+  svg { width: 16px; height: 16px; }
+  &:hover { transform: scale(1.12); }
+  &.is-active { transform: scale(1.3); z-index: 1000; }
+}
+
+.trip-pin--photo {
+  width: 48px;
+  height: 48px;
+  background: #222;
+
+  /* precisa vencer o ".leaflet-marker-pane img" do Leaflet */
+  .leaflet-container .leaflet-marker-pane & img,
+  img {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+  }
+}
+
+.trip-pin--visited,
+.trip-pin--planned {
+  width: 34px;
+  height: 34px;
+  color: #fff;
+}
+
+.trip-pin--visited { background: linear-gradient(135deg, #ff7b7b, #e0443a); }
+.trip-pin--planned {
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+  border-color: #ede9fe;
+  &::after { border-top-color: #ede9fe; }
+}
+
+@keyframes pinDrop {
+  from { transform: translateY(-14px) scale(0.6); opacity: 0; }
+}
+
+/* rota animada entre as viagens */
+.route-line {
+  animation: routeDash 1.6s linear infinite;
+}
+
+@keyframes routeDash {
+  to { stroke-dashoffset: -20; }
+}
+
+.leaflet-container {
+  font-family: var(--font-ui);
+}
+
+/* mapa escuro: OpenStreetMap invertido, em tons frios */
+.leaflet-container[data-style='dark'] {
+  background: #0d0f14;
+
+  .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(185deg) brightness(0.82) contrast(0.92) saturate(0.55);
+  }
+}
+
+.leaflet-container .leaflet-control-attribution {
+  background: rgba(8,8,15,0.55);
+  color: rgba(255,255,255,0.45);
+  font-size: 9.5px;
+  border-radius: 8px 0 0 0;
+  backdrop-filter: blur(6px);
+
+  a { color: rgba(255,255,255,0.6); }
+}
+
+/* no celular o crédito do mapa fica no canto de cima, longe do painel */
+@media (max-width: 899px) {
+  .map .leaflet-bottom.leaflet-right {
+    top: calc(118px + env(safe-area-inset-top));
+    bottom: auto;
+    opacity: 0.8;
+  }
 }
 
 * {
@@ -32,7 +144,7 @@ html, body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-ui);
   letter-spacing: -0.01em;
 }
 
