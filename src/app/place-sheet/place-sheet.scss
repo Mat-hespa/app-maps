@@ -1,7 +1,6 @@
 :host {
   position: fixed;
   inset: 0;
-  bottom: calc(0px - var(--app-gap, 0px));
   z-index: 60;
   pointer-events: none;
 }
@@ -316,6 +315,7 @@ svg {
   transition: transform 0.12s ease;
 
   &:active { transform: scale(0.97); }
+  &:disabled { opacity: 0.5; cursor: default; }
   &.ghost { background: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.85); }
   &.primary {
     color: #fff;
@@ -460,7 +460,6 @@ svg {
   pointer-events: auto;
   position: fixed;
   inset: 0;
-  bottom: calc(0px - var(--app-gap, 0px));
   z-index: 100;
   background: #000;
   animation: fade 0.2s ease both;

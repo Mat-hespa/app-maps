@@ -11,7 +11,11 @@
     </button>
     <div class="topbar__title glass">
       <span class="topbar__name">Nossos Lugares</span>
-      @if (nextTrip) {
+      @if (status() === 'loading') {
+        <span class="topbar__sub">Abrindo nossas memórias…</span>
+      } @else if (status() === 'error') {
+        <span class="topbar__sub">Sem conexão</span>
+      } @else if (nextTrip) {
         <span class="topbar__sub">
           <span class="pulse"></span>
           {{ nextTrip.name }} · {{ countdownLabel(nextTrip.plannedDate) }}
@@ -57,16 +61,16 @@
       <!-- Resumo -->
       <div class="stats">
         <div class="stat">
-          <strong>{{ stats.visited }}</strong><span>lugares</span>
+          @if (status() === 'ready') { <strong>{{ stats.visited }}</strong> } @else { <b class="sk sk-num"></b> }<span>lugares</span>
         </div>
         <div class="stat">
-          <strong>{{ stats.km.toLocaleString('pt-BR') }}</strong><span>km de história</span>
+          @if (status() === 'ready') { <strong>{{ stats.km.toLocaleString('pt-BR') }}</strong> } @else { <b class="sk sk-num"></b> }<span>km de história</span>
         </div>
         <div class="stat">
-          <strong>{{ stats.photos }}</strong><span>fotos</span>
+          @if (status() === 'ready') { <strong>{{ stats.photos }}</strong> } @else { <b class="sk sk-num"></b> }<span>fotos</span>
         </div>
         <div class="stat">
-          <strong>{{ stats.planned }}</strong><span>sonhos</span>
+          @if (status() === 'ready') { <strong>{{ stats.planned }}</strong> } @else { <b class="sk sk-num"></b> }<span>sonhos</span>
         </div>
       </div>
     </div>
@@ -80,6 +84,22 @@
     </div>
 
     <div class="sheet__body">
+
+      @if (status() === 'loading') {
+        <div class="cards" role="status" aria-label="Carregando lugares">
+          @for (i of [1, 2, 3, 4]; track i) {
+            <div class="card card--loading">
+              <div class="card__img"><b class="sk sk-img"></b></div>
+              <div class="card__text"><b class="sk sk-name"></b><b class="sk sk-date"></b></div>
+            </div>
+          }
+        </div>
+      } @else if (status() === 'error') {
+        <div class="empty">
+          <p>Não consegui carregar os lugares. Confira a internet.</p>
+          <button class="retry" (click)="retry()">Tentar de novo</button>
+        </div>
+      } @else {
 
       <!-- Visitados: cards com foto de capa -->
       @if (tab === 'visited') {
@@ -169,6 +189,7 @@
         } @else {
           <div class="empty"><p>A linha do tempo aparece quando vocês marcarem viagens como visitadas.</p></div>
         }
+      }
       }
     </div>
   </section>

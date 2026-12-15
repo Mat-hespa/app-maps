@@ -32,7 +32,23 @@
     <p class="subtitle">Nosso cantinho das viagens</p>
 
     <!-- Números -->
-    <div class="stats" [class.ready]="loaded">
+    @if (status() === 'loading') {
+      <div class="stats" role="status" aria-label="Carregando nossos lugares">
+        <div><b class="sk sk-num"></b><b class="sk sk-label"></b></div>
+        <i></i>
+        <div><b class="sk sk-num"></b><b class="sk sk-label"></b></div>
+      </div>
+      <div class="next next--loading" aria-hidden="true">
+        <b class="sk sk-icon"></b>
+        <span class="next__text"><b class="sk sk-label"></b><b class="sk sk-title"></b></span>
+      </div>
+    } @else if (status() === 'error') {
+      <div class="load-error">
+        Não consegui carregar os lugares.
+        <button (click)="retry()">Tentar de novo</button>
+      </div>
+    } @else {
+    <div class="stats">
       <div><strong>{{ stats.visited }}</strong><span>lugares juntos</span></div>
       <i></i>
       <div><strong>{{ stats.km.toLocaleString('pt-BR') }}</strong><span>km de história</span></div>
@@ -41,6 +57,8 @@
         <div><strong>{{ stats.photos }}</strong><span>fotos</span></div>
       }
     </div>
+
+    }
 
     <!-- Próxima viagem -->
     @if (nextTrip) {

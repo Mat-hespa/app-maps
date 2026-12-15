@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { Place, PlacesService, placeKey, todayIso } from '../services/places.service';
 import { Photo, PhotosService } from '../services/photos.service';
 import { UiService } from '../shared/ui.service';
+import { LoadingService } from '../services/loading.service';
 import { countdownLabel, daysUntil, formatDate } from '../shared/format';
 
 @Component({
@@ -17,6 +18,7 @@ export class PlaceSheet {
   private placesService = inject(PlacesService);
   private photosService = inject(PhotosService);
   private ui = inject(UiService);
+  readonly loading = inject(LoadingService);
 
   @Output() closed = new EventEmitter<void>();
   @Output() deleted = new EventEmitter<void>();

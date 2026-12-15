@@ -31,6 +31,7 @@ export class Map implements OnInit, OnDestroy {
   private firstFit = true;
 
   readonly isDemo = isDemo;
+  readonly status = this.placesService.status;
   places: Place[] = [];
   visited: Place[] = [];
   planned: Place[] = [];
@@ -234,6 +235,10 @@ export class Map implements OnInit, OnDestroy {
     if (Math.abs(d) < 6) { this.toggleSheet(); return; }
     if (d < -50) this.sheet = 'full';
     else if (d > 50) this.sheet = this.sheet === 'full' ? 'peek' : 'hidden';
+  }
+
+  retry(): void {
+    this.placesService.loadPlaces();
   }
 
   navigateToAddPlace(): void {

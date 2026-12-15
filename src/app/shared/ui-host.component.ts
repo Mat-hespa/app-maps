@@ -38,7 +38,7 @@ import { UiService } from './ui.service';
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; flex-shrink: 0; }
     .toast.error .dot { background: #f87171; }
     @keyframes drop { from { opacity: 0; transform: translateY(-12px) scale(.96); } }
-    .backdrop { position: fixed; inset: 0; bottom: calc(0px - var(--app-gap, 0px)); z-index: 10001; background: rgba(0,0,0,0.55);
+    .backdrop { position: fixed; inset: 0; z-index: 10001; background: rgba(0,0,0,0.55);
       backdrop-filter: blur(6px); display: grid; place-items: center; padding: 24px; animation: fade .2s both; }
     .dialog { width: 100%; max-width: 340px; background: #16161f; border: 1px solid rgba(255,255,255,0.1);
       border-radius: 24px; padding: 22px 20px 16px; box-shadow: 0 30px 80px rgba(0,0,0,0.6);

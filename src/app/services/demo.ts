@@ -11,6 +11,9 @@ import { compressPhoto } from './image-utils';
  */
 export const isDemo = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
 
+/** ?demo=lento simula internet lenta, para ver as telas de carregamento. */
+const DEMO_DELAY = isDemo && new URLSearchParams(location.search).get('demo') === 'lento' ? 6000 : 250;
+
 const pic = (seed: string, w = 1200, h = 900) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
 
 const DEMO_PHOTOS: Record<string, string[]> = {
@@ -38,7 +41,7 @@ const DEMO_PLACES: Place[] = [
 @Injectable()
 export class DemoPlacesService extends PlacesService {
   override getPlaces(): Observable<Place[]> {
-    return of(DEMO_PLACES.map(p => ({ ...p }))).pipe(delay(250), tap(p => this.placesSubject.next(p)));
+    return of(DEMO_PLACES.map(p => ({ ...p }))).pipe(delay(DEMO_DELAY), tap(p => this.placesSubject.next(p)));
   }
   override createPlace(place: Omit<Place, '_id' | 'createdAt' | 'updatedAt'>): Observable<Place> {
     const created = { ...place, _id: 'demo-' + Date.now() } as Place;

@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { BehaviorSubject, Observable, from } from 'rxjs';
 import { map, tap, finalize } from 'rxjs/operators';
 import {
@@ -52,6 +52,8 @@ export class PlacesService {
   protected readonly COLLECTION = 'places';
   protected placesSubject = new BehaviorSubject<Place[]>([]);
   public places$ = this.placesSubject.asObservable();
+  /** Situação da primeira carga: as telas mostram esqueletos, o conteúdo ou "tentar de novo". */
+  readonly status = signal<'loading' | 'ready' | 'error'>('loading');
 
   constructor(protected loadingService: LoadingService) {
     this.loadPlaces();
@@ -71,19 +73,25 @@ export class PlacesService {
   }
 
   getPlaces(): Observable<Place[]> {
-    this.loadingService.show('Carregando lugares...', 'places');
     const q = query(collection(db, this.COLLECTION), orderBy('createdAt', 'desc'));
     return from(getDocs(q)).pipe(
-      map(snapshot => snapshot.docs.map(d => this.docToPlace(d))),
-      tap(places => this.placesSubject.next(places)),
-      finalize(() => this.loadingService.hide())
+      map(snapshot => {
+        // sem internet o Firestore devolve uma lista vazia do cache, em vez de erro
+        if (snapshot.empty && snapshot.metadata.fromCache) throw new Error('Sem conexão');
+        return snapshot.docs.map(d => this.docToPlace(d));
+      }),
+      tap(places => this.placesSubject.next(places))
     );
   }
 
   loadPlaces(): void {
+    this.status.set('loading');
     this.getPlaces().subscribe({
-      next: (places) => console.log('Lugares carregados:', places.length),
-      error: (error) => console.error('Erro ao carregar lugares:', error)
+      next: () => this.status.set('ready'),
+      error: (error) => {
+        console.error('Erro ao carregar lugares:', error);
+        this.status.set('error');
+      }
     });
   }
 
@@ -104,7 +112,6 @@ export class PlacesService {
   }
 
   createPlace(place: Omit<Place, '_id' | 'createdAt' | 'updatedAt'>): Observable<Place> {
-    this.loadingService.show('Salvando lugar...', 'save');
     const now = new Date().toISOString();
     const clean = Object.fromEntries(Object.entries(place).filter(([, v]) => v !== undefined && v !== ''));
     const newPlace = {
@@ -119,13 +126,12 @@ export class PlacesService {
         const created: Place = { ...newPlace, _id: docRef.id };
         this.placesSubject.next([created, ...this.placesSubject.value]);
         return created;
-      }),
-      finalize(() => this.loadingService.hide())
+      })
     );
   }
 
   updatePlace(id: string, updates: Record<string, unknown>, silent = false): Observable<Place> {
-    if (!silent) this.loadingService.show('Atualizando...', 'update');
+    if (!silent) this.loadingService.show('Salvando…', 'update');
     const updatedData = { ...updates, updatedAt: new Date().toISOString() };
     const docRef = doc(db, this.COLLECTION, id);
 
@@ -153,7 +159,7 @@ export class PlacesService {
   }
 
   deletePlace(id: string): Observable<void> {
-    this.loadingService.show('Removendo...', 'delete');
+    this.loadingService.show('Removendo do mapa…', 'delete');
     return from(deleteDoc(doc(db, this.COLLECTION, id))).pipe(
       tap(() => {
         const current = this.placesSubject.value;

@@ -81,7 +81,7 @@
         </label>
         <div class="btns">
           <button class="btn ghost" (click)="editing = false">Cancelar</button>
-          <button class="btn primary" (click)="saveEdit()">Salvar</button>
+          <button class="btn primary" (click)="saveEdit()" [disabled]="loading.isLoading">Salvar</button>
         </div>
       </section>
     } @else {
@@ -113,7 +113,7 @@
             </label>
             <div class="btns">
               <button class="btn ghost" (click)="visitForm = null">Cancelar</button>
-              <button class="btn primary" (click)="confirmVisit()">Salvar viagem</button>
+              <button class="btn primary" (click)="confirmVisit()" [disabled]="loading.isLoading">Salvar viagem</button>
             </div>
           </section>
         } @else {

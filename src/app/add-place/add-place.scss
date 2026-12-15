@@ -16,7 +16,6 @@ svg {
 .screen {
   position: fixed;
   inset: 0;
-  bottom: calc(0px - var(--app-gap, 0px));
   overflow: hidden;
   background: var(--bg-base);
   color: var(--text-primary);

@@ -14,7 +14,6 @@ svg {
 .home {
   position: fixed;
   inset: 0;
-  bottom: calc(0px - var(--app-gap, 0px));
   overflow: hidden auto;
   background: var(--bg-base);
   color: #fff;
@@ -24,7 +23,6 @@ svg {
 .bg-map-wrap {
   position: fixed;
   inset: -4%;
-  bottom: calc(-4% - var(--app-gap, 0px));
   animation: drift 28s ease-in-out infinite alternate;
   pointer-events: none;
 }
@@ -43,7 +41,6 @@ svg {
 .bg-shade {
   position: fixed;
   inset: 0;
-  bottom: calc(0px - var(--app-gap, 0px));
   pointer-events: none;
   background:
     radial-gradient(ellipse at 50% 0%, rgba(255, 107, 107, 0.16), transparent 55%),
@@ -92,7 +89,7 @@ svg {
   text-align: center;
   width: 100%;
   max-width: 420px;
-  min-height: calc(100dvh + var(--app-gap, 0px) - 70px - env(safe-area-inset-top));
+  min-height: calc(100dvh - 70px - env(safe-area-inset-top));
   margin: 0 auto;
   padding: 0 20px calc(28px + env(safe-area-inset-bottom));
   justify-content: flex-end;
@@ -201,10 +198,6 @@ h1 {
   justify-content: center;
   gap: 16px;
   margin-top: 22px;
-  opacity: 0.4;
-  transition: opacity 0.4s ease;
-
-  &.ready { opacity: 1; }
 
   div {
     display: flex;
@@ -227,6 +220,31 @@ h1 {
     width: 1px;
     height: 28px;
     background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* carregando / erro */
+.sk-num { width: 48px; height: 22px; margin: 3px 0 5px; }
+.sk-label { width: 68px; height: 10px; border-radius: 5px; margin: 3px 0; }
+.sk-title { width: 130px; height: 17px; margin: 3px 0; }
+.sk-icon { width: 40px; height: 40px; border-radius: 13px; }
+.next.next--loading { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); }
+
+.load-error {
+  width: 100%;
+  margin-top: 22px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.6);
+
+  button {
+    display: block;
+    margin: 10px auto 0;
+    padding: 10px 16px;
+    border-radius: 14px;
+    font-weight: 600;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.1);
+    cursor: pointer;
   }
 }
 

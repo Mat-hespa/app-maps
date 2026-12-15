@@ -20,7 +20,7 @@ export class Home implements AfterViewInit, OnDestroy {
   private map?: L.Map;
   private layer = L.layerGroup();
 
-  loaded = false;
+  readonly status = this.placesService.status;
   stats = { visited: 0, km: 0, photos: 0 };
   covers: Place[] = [];
   nextTrip?: Place;
@@ -48,7 +48,6 @@ export class Home implements AfterViewInit, OnDestroy {
     this.layer.addTo(this.map);
 
     this.sub = this.placesService.places$.subscribe(places => {
-      if (places.length) this.loaded = true;
       this.compute(places);
       this.drawMap(places);
     });
@@ -97,6 +96,10 @@ export class Home implements AfterViewInit, OnDestroy {
         animate: false
       });
     }
+  }
+
+  retry(): void {
+    this.placesService.loadPlaces();
   }
 
   navigateToMap(): void {
